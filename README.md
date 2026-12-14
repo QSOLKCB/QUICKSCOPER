@@ -2,7 +2,7 @@
 
 **Snap in. Take the shot.** An original single-player quickscoping game, built directly on the web platform. No game engine. No frameworks. No runtime dependencies.
 
-[**Play QUICKSCOPER**](https://qsolkcb.github.io/QUICKSCOPER/) · **v0.4.0 — Sniper** · [Release notes](RELEASE_NOTES.md)
+[**Play QUICKSCOPER**](https://qsolkcb.github.io/QUICKSCOPER/) · **v0.4.1 — Sniper** · [Release notes](RELEASE_NOTES.md)
 
 The game turns the design brief in [IMPLEMENTATION.md](IMPLEMENTATION.md) into a complete game. That document is preserved as the original concept and unfinished sketch; the playable implementation lives in `index.html`, `style.css`, and `src/`.
 
@@ -36,11 +36,11 @@ For Xbox, connect the controller and press a button so the browser can detect it
 
 Both styles use the same timing. Hold right mouse or LT to raise the scope. The view and accuracy settle together after **150 ms**. A kill between **150–550 ms** earns a quickscope bonus. Holding the scope longer stays accurate. Hip-fire has spread.
 
-The scope lowers during cycling and reloads. Keep holding scope to raise it during the final 150 ms of the bolt cycle. A Classic press or Sniper release up to **180 ms** early can wait for readiness. Releasing scope, pausing, reloading or respawning cancels a pending shot or charge. Holding fire never repeats shots automatically.
+The scope lowers during cycling and reloads. Keep holding scope to raise it during the final 150 ms of the bolt cycle. A Classic press or Sniper release up to **180 ms** early can wait for readiness. Lowering the scope cancels a pending Classic shot. Pausing, reloading or respawning clears pending shots and charges in both styles. Holding fire never repeats shots automatically.
 
 **Classic** is the default. A torso or head hit eliminates a bot. Limbs take two hits. The shot passes through every bot in its path, hitting each once.
 
-**Sniper** rewards timing the hold and the scope independently. Hold left mouse or RT to charge, scope in when the bots line up, then release fire. You can start holding during the bolt cycle. Power starts building once the bolt is ready. A double chirp and **FULL CHARGE** signal the cap.
+**Sniper** rewards timing the hold and the scope independently. Hold left mouse or RT to charge. Raise or lower the scope freely, then release fire to shoot. If you lower the scope before it settles, the shot uses hip-fire accuracy. Press **R / X** to cancel a charge, even with a full magazine. You can start holding during the bolt cycle. Power starts building once the bolt is ready. A double chirp and **FULL CHARGE** signal the cap. Power stays at 300 until you release fire or cancel.
 
 | Time held while ready | Power | Fresh bots in a line |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ Set **Math music** to **0%** for effects only, or adjust **Master volume** to co
 
 Visit the HTTPS Pages site once and wait for **OFFLINE READY** in the menu. The service worker caches every runtime file, so the same address can reopen without a network connection. Browser storage can be cleared or evicted; the status is confirmation of a completed cache, not a guarantee of permanent storage. Updates activate after all old game tabs close.
 
-**Still seeing an older version?** Reload once while online so the update can download, close every QUICKSCOPER tab, then reopen the game. The menu footer should show **v0.4.0**. Closing tabs preserves your saved settings and personal bests.
+**Still seeing an older version?** Reload once while online so the update can download, close every QUICKSCOPER tab, then reopen the game. The menu footer should show **v0.4.1**. Closing tabs preserves your saved settings and personal bests.
 
 There are no accounts, analytics, multiplayer services, remote assets, or external runtime requests. WebGL is required. Unsupported graphics show an explanation; audio, local storage, and offline caching are optional and fail gracefully.
 

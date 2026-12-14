@@ -23,6 +23,14 @@ const assert=require('node:assert/strict');
     browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     const context=await browser.newContext({viewport:{width:1440,height:900}});page=await context.newPage();
     await page.addInitScript(()=>{window.__inputTrace=[];window.addEventListener('mousemove',e=>{if((e.movementX||e.movementY)&&window.__inputTrace.length<15)window.__inputTrace.push({dx:e.movementX,dy:e.movementY,locked:!!document.pointerLockElement});});});
+    // Simulate lost mouse compatibility events while preserving real pointer input.
+    await page.addInitScript(()=>{
+      for(const type of ['mouseup','click'])window.addEventListener(type,e=>{
+        if(!window.__dropMouseRelease||e.button!==0)return;
+        if(type==='mouseup')window.__droppedUp=true;
+        e.stopImmediatePropagation();
+      },true);
+    });
     const errors=[],badResponses=[];page.on('pageerror',error=>errors.push(error.message));
     page.on('response',response=>{if(response.status()>=400)badResponses.push(response.url());});
     await page.goto(url);await page.waitForFunction(()=>!document.getElementById('start').disabled);
@@ -83,10 +91,17 @@ const assert=require('node:assert/strict');
     await page.locator('#mode-practice').click();
     await page.locator('#settings-open').click();assert.equal(await page.locator('#reduced').isChecked(),true);await page.getByRole('button',{name:'ALL SET'}).click();
     await page.locator('#start').click();await page.waitForFunction(()=>document.pointerLockElement?.id==='world'&&document.getElementById('pause').hidden);
-    // First charge is canceled. A full hold never spends ammo until release.
+    // Reload cancels even with a full magazine. Unscoping alone keeps power.
     await button('mousedown',2);await button('mousedown');
+    // A zero-button recenter event is not a release of the left button.
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',buttons:0,button:-1}));
+      window.dispatchEvent(new MouseEvent('mousemove',{buttons:0}));
+    });
+    assert.equal(await page.locator('#ammo').textContent(),'05');
     await page.locator('#charge').waitFor({state:'visible'});
-    await button('mouseup',2);await button('mouseup');
+    await button('mouseup',2);assert.equal(await page.locator('#charge').isVisible(),true);
+    await page.keyboard.press('r');await button('mouseup');
     assert.equal(await page.locator('#charge').isHidden(),true);
     assert.equal(await page.locator('#ammo').textContent(),'05');
     await button('mousedown');await page.locator('#charge').waitFor({state:'visible'});
@@ -99,6 +114,23 @@ const assert=require('node:assert/strict');
     assert.equal(await page.locator('#ammo').textContent(),'04');
     assert.equal(await page.locator('#charge').isHidden(),true);
     console.log('Offline Sniper: stored style, mouse cancel, full meter, one shot on release: PASS');
+    // Keep RMB held across two charges. The first release has no mouseup
+    // or click. The second gets every event, but must still fire only once.
+    await page.mouse.down({button:'right'});
+    for(const drop of [true,false]){
+      await page.waitForFunction(()=>document.getElementById('scope-tip').textContent==='STEADY AIM');
+      await page.evaluate(drop=>window.__dropMouseRelease=drop,drop);
+      await page.mouse.down();
+      await page.waitForFunction(()=>!document.getElementById('charge').hidden&&parseInt(document.getElementById('charge-value').textContent)>200);
+      if(!drop)await page.locator('#charge.full').waitFor({state:'visible'});
+      assert.equal(await page.locator('#ammo').textContent(),drop?'04':'03');
+      await page.mouse.up();
+      if(drop)assert.equal(await page.evaluate(()=>window.__droppedUp),true);
+      assert.equal(await page.locator('#charge').isHidden(),true);
+      assert.equal(await page.locator('#ammo').textContent(),drop?'03':'02');
+    }
+    await page.mouse.up({button:'right'});
+    console.log('Captured mouse: left release above 200 with missing mouseup and at 300 with all events: PASS');
     await page.keyboard.press('p');await page.locator('#pause').waitFor({state:'visible'});
     assert.deepEqual(errors,[]);assert.deepEqual(badResponses,[]);
     console.log('Chromium: rendered world pixels; mouse capture; firing; scope; reload; movement; pause; restart; persisted settings; offline subpath reload: PASS');
@@ -186,7 +218,8 @@ const assert=require('node:assert/strict');
     // Wait for this hold's power independently of the canceled hold's cue.
     await page.waitForFunction(()=>window.__qa.game.weapon.charge===1);
     assert.equal(await page.evaluate(()=>window.__qa.game.stats.shots),0);
-    await padButton(7,0);await release();
+    // Both triggers can go up in a single sample. Use the settled aim once.
+    await release();
     assert.equal(await page.evaluate(()=>window.__qa.game.stats.shots),1);
     assert.equal(await page.evaluate(()=>window.__qa.game.stats.kills),3);
     assert.equal(await page.evaluate(()=>window.__qa.game.bots[3].hp),100);
@@ -198,7 +231,7 @@ const assert=require('node:assert/strict');
     await page.locator('#style-classic').click();
     assert.equal(await page.locator('#best-score').textContent(),'CLASSIC BEST —');
     assert.deepEqual(errors,[]);
-    console.log('Xbox Sniper: disconnect cancel, one full-charge cue, RT release and separate bests: PASS');
+    console.log('Xbox Sniper: disconnect cancel, one full-charge cue, simultaneous LT/RT release and separate bests: PASS');
     await page.evaluate(()=>window.__pad.connected=false);
     await page.waitForFunction(()=>!window.__qa.pad.connected);
     await page.locator('#start').click();
@@ -216,7 +249,7 @@ const assert=require('node:assert/strict');
     const preview=page.frame({url});
     await preview.locator('#help-open').click();await preview.getByRole('button',{name:'Close controls'}).click();
     await preview.locator('#skins-open').click();await preview.getByRole('button',{name:'LOOKING SHARP'}).click();
-    await preview.locator('#style-sniper').click();await preview.locator('#start').click();
+    await preview.locator('#mode-practice').click();await preview.locator('#style-sniper').click();await preview.locator('#start').click();
     await preview.locator('#mouse-hint').waitFor({state:'visible'});
     await preview.waitForFunction(()=>window.__game().time>0.25);
     assert.equal(await preview.evaluate(()=>document.pointerLockElement),null);
@@ -227,13 +260,21 @@ const assert=require('node:assert/strict');
     await page.keyboard.down('q');await page.mouse.move(500,320);await page.keyboard.up('q');
     assert.equal(await yaw(),turned);
     await page.mouse.down({button:'right'});await preview.waitForFunction(()=>window.__game().weapon.ads===1);
-    await page.mouse.down();await preview.locator('#charge').waitFor({state:'visible'});
-    await page.mouse.up();await page.mouse.up({button:'right'});
+    await page.mouse.down();await preview.waitForFunction(()=>parseInt(document.getElementById('charge-value').textContent)>200);
+    await page.mouse.up({button:'right'});
+    assert.equal(await preview.locator('#charge').isVisible(),true);
+    assert.equal(await preview.locator('#ammo').textContent(),'05');
+    await page.mouse.up();
     assert.equal(await preview.locator('#ammo').textContent(),'04');
+    assert.equal(await preview.evaluate(()=>window.__game().stats.shots),1);
+    await page.mouse.down();await preview.locator('#charge').waitFor({state:'visible'});
     await page.keyboard.press('p');await preview.locator('#pause').waitFor({state:'visible'});
+    await page.mouse.up();
+    assert.equal(await preview.evaluate(()=>window.__game().weapon.charging),false);
     const paused=await preview.evaluate(()=>window.__game().time);
     await preview.locator('#resume').click();
     await preview.waitForFunction(t=>window.__game().time>t,paused);
+    assert.equal(await preview.evaluate(()=>window.__game().stats.shots),1);
     await preview.evaluate(()=>window.dispatchEvent(new Event('blur')));
     await preview.locator('#pause').waitFor({state:'visible'});
     await preview.locator('#pause-settings').click();await preview.locator('#control-profile').selectOption('free');

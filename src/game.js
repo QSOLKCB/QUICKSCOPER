@@ -136,7 +136,15 @@ export class Game {
     w.queued=0;w.queueAim=false;w.charging=false;w.charge=0;
   }
   releaseScope(){
-    this.weapon.aiming=false;this.weapon.adsTime=0;this.cancelShot();
+    const w=this.weapon;
+    w.aiming=false;w.adsTime=0;
+    // QwakeTF keeps the trigger independent of zoom. If fire was already
+    // released during scope settle, keep its power and finish unscoped.
+    w.queueAim=false;
+    if(!this.options.sniper)w.queued=0;
+  }
+  resetWeaponInput(){
+    this.releaseScope();this.cancelShot();
   }
   requestShot(aimHeld=false) {
     const w=this.weapon;
@@ -177,7 +185,7 @@ export class Game {
     const origin=[p.x,p.y+(p.crouch?1.08:1.68),p.z];
     const hit=traceShot(origin,direction,this.world.solids,this.bots);
     if(sniper)applySniperPower(hit,sniperPower(charge));
-    w.ammo--;w.bolt=this.boltTime;w.recoil=1;this.releaseScope();
+    w.ammo--;w.bolt=this.boltTime;w.recoil=1;this.resetWeaponInput();
     this.stats.shots++;this.emit('shot',{hit,origin,quick,charge});
     if(hit.hits.length)this.stats.hits++;
     let kills=0,headKill=false;
@@ -216,7 +224,7 @@ export class Game {
     if(p.health===0) {
       this.stats.deaths++;this.slowmo=0;this.stats.score=Math.max(0,this.stats.score-200);this.combo=0;
       Object.assign(p,{x:0,y:0,z:18,vx:0,vy:0,vz:0,jumpHeld:false,grounded:true,yaw:0,pitch:0,health:100,invulnerable:2.5,crouch:false});
-      this.releaseScope();
+      this.resetWeaponInput();
       Object.assign(this.weapon,{ammo:RULES.magazine,bolt:0,reload:0,ads:0,recoil:0});
       this.emit('respawn');
     }
@@ -228,7 +236,7 @@ export class Game {
     if(this.slowmo>0)this.timeScale=RULES.slowmoScale;
     else this.timeScale=Math.min(1,this.timeScale+(1-this.timeScale)*Math.min(1,dt*RULES.slowmoRecover)+dt*0.05);
     const worldDt=dt*this.timeScale;this.worldTime+=worldDt;
-    if(this.mode==='run') {this.remaining=Math.max(0,RULES.duration-this.time);if(this.remaining<=0){this.finished=true;this.releaseScope();this.emit('end');return;}}
+    if(this.mode==='run') {this.remaining=Math.max(0,RULES.duration-this.time);if(this.remaining<=0){this.finished=true;this.resetWeaponInput();this.emit('end');return;}}
     const p=this.player,w=this.weapon;
     p.invulnerable=Math.max(0,p.invulnerable-dt);
     if(this.time-this.lastDamage>3.5) p.health=Math.min(100,p.health+dt*14);
@@ -238,7 +246,7 @@ export class Game {
     w.reload=w.reload<=dt+1e-8?0:w.reload-dt;
     w.recoil=Math.max(0,w.recoil-dt*5.5);
     if(hadReload&&w.reload===0) {w.ammo=RULES.magazine;this.emit('loaded');}
-    if(w.aiming&&!input.aim)this.releaseScope();
+    if((w.aiming||w.queueAim)&&!input.aim)this.releaseScope();
     // Only ready ticks add power. A held trigger never fires at the cap.
     const charging=w.charging&&w.bolt===0;
     if(charging&&w.charge<1){
@@ -279,8 +287,7 @@ export class Game {
     }
     if(p.y<=floor){p.y=floor;p.vy=0;p.grounded=true;}
     if(w.queued>0){
-      if(w.queueAim&&!input.aim)this.cancelShot();
-      else if(w.bolt===0&&w.reload===0&&(!w.queueAim||(w.aiming&&w.adsTime+1e-8>=RULES.quickStart)))this.shoot();
+      if(w.bolt===0&&w.reload===0&&(!w.queueAim||(w.aiming&&w.adsTime+1e-8>=RULES.quickStart)))this.shoot();
       else {
         w.queued-=dt;
         if(w.queued<=0)this.cancelShot();
