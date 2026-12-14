@@ -21,21 +21,24 @@
       <p class="eyebrow"><span class="signal"></span> SINGLE PLAYER · ZERO HESITATION</p>
       <h1 id="title">QUICK<span>SCOPER<span class="period">.</span></span></h1>
       <p class="tagline">Snap in. Take the shot.</p>
-      <p class="intro">One rifle. Five rounds. Make every moment count.<br>Find your rhythm in the Switchyard.</p>
       <div class="mode-select" role="group" aria-label="Game mode">
-        <button id="mode-run" class="mode active" aria-pressed="true"><span class="mode-no">01</span><span><strong>THE CIRCUIT</strong><small>90 seconds · score attack</small></span><span class="mode-indicator">↗</span></button>
-        <button id="mode-practice" class="mode" aria-pressed="false"><span class="mode-no">02</span><span><strong>FREE RANGE</strong><small>No timer · no incoming fire</small></span><span class="mode-indicator">↗</span></button>
+        <button id="mode-run" class="mode active" aria-pressed="true"><span class="mode-no">01</span><span><strong>THE CIRCUIT</strong><small>90 seconds · score attack</small></span><span class="mode-indicator" aria-hidden="true"></span></button>
+        <button id="mode-practice" class="mode" aria-pressed="false"><span class="mode-no">02</span><span><strong>FREE RANGE</strong><small>No timer · no incoming fire</small></span><span class="mode-indicator" aria-hidden="true"></span></button>
+      </div>
+      <div class="styles" role="group" aria-label="Play style">
+        <button class="style" id="style-classic" aria-pressed="true"><b>CLASSIC</b><small>Fire on press</small></button>
+        <button class="style" id="style-sniper" aria-pressed="false"><b>SNIPER</b><small>Charge & release</small></button>
       </div>
       <div class="profile-row"><label for="profile">CONTROLS</label><select id="profile"><option value="mouse">Keyboard + mouse</option><option value="xbox">Xbox controller</option></select></div>
-      <div class="launch-row"><button id="start" class="primary">ENTER THE YARD <span>↗</span></button><button id="skins-open" class="icon-button" aria-label="Open skins" title="Skins">◈</button><button id="settings-open" class="icon-button" aria-label="Open settings" title="Settings">⚙</button></div>
+      <div class="launch-row"><button id="start" class="primary">ENTER THE YARD <span aria-hidden="true">↗</span></button><button id="skins-open" class="icon-button" aria-label="Open skins" title="Skins">◈</button><button id="settings-open" class="icon-button" aria-label="Open settings" title="Settings">⚙</button></div>
       <p id="menu-note" class="micro">KEYBOARD + MOUSE · ESC TO PAUSE</p>
       <p id="controller-status" class="micro" role="status">XBOX: CONNECT, THEN PRESS A BUTTON</p>
       <p id="error" class="error" role="alert" hidden></p>
     </section>
     <aside class="location-card"><span class="cross-corner">+</span><span class="eyebrow">TRAINING GROUND / 001</span><h2>THE SWITCHYARD</h2><p>Open sightlines. Close calls.</p><div class="location-meta"><span>ORIGINAL ARENA</span><span>48 × 60 M</span></div></aside>
     <footer class="menu-footer">
-      <div class="control-guide"><span><kbd id="guide-move">W A S D</kbd> MOVE</span><span><kbd id="guide-aim">RMB</kbd> SCOPE</span><span><kbd id="guide-fire">LMB</kbd> FIRE</span><span><kbd id="guide-reload">R</kbd> RELOAD</span><button id="help-open" class="text-button">ALL CONTROLS ↗</button></div>
-      <div class="footer-meta"><span id="offline-status">OFFLINE COPY PENDING</span><span id="best-score">PERSONAL BEST —</span><span>QSOL–IMC / v0.3.0</span></div>
+      <div class="control-guide"><span><kbd id="guide-move">W A S D</kbd> MOVE</span><span><kbd id="guide-aim">RMB</kbd> SCOPE</span><span><kbd id="guide-fire">LMB</kbd> <span id="guide-action">FIRE</span></span><span><kbd id="guide-reload">R</kbd> RELOAD</span><button id="help-open" class="text-button">ALL CONTROLS ↗</button></div>
+      <div class="footer-meta"><span id="offline-status">OFFLINE COPY PENDING</span><span id="best-score">PERSONAL BEST —</span><span>QSOL–IMC / v0.4.0</span></div>
     </footer>
   </main>
 
@@ -43,7 +46,12 @@
     <div class="hud-top"><div class="hud-brand">⌖ <b>QUICKSCOPER</b><small id="hud-mode">THE CIRCUIT</small></div><div class="timer"><span id="time">01:30</span><small id="timer-label">TIME REMAINING</small></div><div class="score"><small>SCORE</small><b id="score">000000</b><span id="combo">BUILD A STREAK</span></div></div>
     <div id="announcement" class="announcement" aria-live="polite"></div>
     <div id="kill-feed" class="kill-feed"></div>
-    <div class="hud-bottom"><div class="health"><small>VITALS <span id="health-value">100</span></small><div class="health-track"><i id="health-bar"></i></div><span id="status-text">WASD MOVE · SHIFT SPRINT · SPACE JUMP</span></div><div class="weapon-info"><small>QS–01 / BOLT ACTION</small><div><b id="ammo">05</b><span> / 05</span></div><span id="weapon-status">READY</span></div></div>
+    <div class="hud-bottom"><div class="health"><small>VITALS <span id="health-value">100</span></small><div class="health-track"><i id="health-bar"></i></div><span id="status-text">WASD MOVE · SHIFT SPRINT · SPACE JUMP</span></div><div class="weapon-info"><small id="weapon-name">QS–01 / BOLT ACTION</small><div><b id="ammo">05</b><span> / 05</span></div><span id="weapon-status">READY</span></div></div>
+    <div id="charge" class="charge" hidden>
+      <div><span id="charge-state">CHARGING</span><strong id="charge-value"></strong></div>
+      <div class="charge-track"><i id="charge-fill"></i></div>
+      <div class="charge-scale" aria-hidden="true"><span>100</span><span>200</span><span>300</span></div>
+    </div>
     <div id="scope-tip" class="scope-tip"></div>
   </section>
 
@@ -75,10 +83,13 @@
     <div id="skin-groups"></div><p class="micro">Choices stay on this device.</p><button class="primary">LOOKING SHARP <span>✓</span></button>
   </form></dialog>
   <dialog id="help" class="panel help-panel"><form method="dialog"><button class="close" aria-label="Close controls">×</button><p class="eyebrow">THE FIELD MANUAL</p><h2>MAKE IT QUICK.</h2>
-    <p>Hold scope, line up, then fire. Your rifle settles after <b>150 ms</b>. Land the shot before <b>550 ms</b> for a quickscope bonus. Slightly early clicks wait for the scope to settle. One shot per click or trigger pull.</p>
+    <p>Hold scope, line up, then fire. Your rifle settles after <b>150 ms</b>. Land the shot by <b>550 ms</b> for a quickscope bonus. Slightly early shots wait for the scope to settle.</p>
+    <p><b>Classic</b> fires on press. A torso or head hit drops a bot. Limbs take two hits. A shot passes through every bot until it hits cover.</p>
+    <p><b>Sniper</b> fires on release. Hold <b>LMB / RT</b> for up to <b>2.5 s</b> to build 50–300 power. Each mark on the meter covers one fresh bot. Headshots cost half. Leftover power carries to the next bot. Leg hits slow survivors for 6 s.</p>
+    <p>Try charging before you scope, then release fire inside the quickscope window. Charging slows movement to 35% of walking speed. Release scope first to cancel.</p>
     <div class="help-controls"><span>Action</span><b>KEYBOARD / XBOX</b><span>Move</span><kbd>WASD / LEFT STICK</kbd><span>Look</span><kbd>MOUSE / RIGHT STICK</kbd><span>Scope / Fire</span><kbd>RMB + LMB / LT + RT</kbd><span>Jump</span><kbd>SPACE / A</kbd><span>Hold sprint</span><kbd>SHIFT / LEFT STICK CLICK</kbd><span>Hold crouch</span><kbd>C or CTRL / B or RS CLICK</kbd><span>Reload</span><kbd>R / X</kbd><span>Pause</span><kbd>ESC or P / MENU</kbd><span>Menu navigation</span><kbd>D-PAD / A SELECT / B BACK</kbd></div>
     <p>Select the Xbox profile and press a controller button to connect. Release controls after entering or resuming. D-pad up/down moves between menu items; left/right changes sliders and lists. Click the page once to enable audio if your browser requires it.</p>
-    <p>A torso or head hit drops a bot; limbs take two hits. <b>Line up enemies for collaterals:</b> your shot passes through bots and stops at cover. Two or more kills in one shot earn <b>+150 per extra kill</b>, alongside normal points.</p>
+    <p><b>Line up bots for collaterals.</b> Two or more kills in one shot earn <b>+150 per extra kill</b> alongside normal points. Cover stops every shot.</p>
     <p>Chain eliminations within <b>3.1 seconds</b> for up to <b>5×</b> points. Bots now close distance, flank and dodge after a hit. Their orange charge bars give you time to take cover.</p>
     <p><b>Slow-motion moments:</b> a quickscope headshot or a collateral briefly drops the world to 30% speed. Your aim, scope and bolt stay at full speed, so the timing windows never change. Turn it off in Settings. An arc on screen points at the bot that just hit you.</p>
     <p class="micro">ELIMINATION +100 · HEADSHOT +50 · QUICKSCOPE +100<br>RESPAWN −200 · HEALTH REGENERATES AFTER 3.5 SECONDS<br>M TO MUTE · TOUCH CONTROLS NOT INCLUDED</p><button class="primary">GOT IT <span>↗</span></button>

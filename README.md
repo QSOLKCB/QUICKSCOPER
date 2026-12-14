@@ -2,7 +2,7 @@
 
 **Snap in. Take the shot.** An original single-player quickscoping game, built directly on the web platform. No game engine. No frameworks. No runtime dependencies.
 
-[**Play QUICKSCOPER**](https://qsolkcb.github.io/QUICKSCOPER/) · **v0.3.0 — Slow Burn** · [Release notes](RELEASE_NOTES.md)
+[**Play QUICKSCOPER**](https://qsolkcb.github.io/QUICKSCOPER/) · **v0.4.0 — Sniper** · [Release notes](RELEASE_NOTES.md)
 
 The game turns the design brief in [IMPLEMENTATION.md](IMPLEMENTATION.md) into a complete game. That document is preserved as the original concept and unfinished sketch; the playable implementation lives in `index.html`, `style.css`, and `src/`.
 
@@ -10,7 +10,8 @@ The game turns the design brief in [IMPLEMENTATION.md](IMPLEMENTATION.md) into a
 
 1. Open [the game](https://qsolkcb.github.io/QUICKSCOPER/) in a browser with WebGL support.
 2. Choose **The Circuit** for a 90-second score run or **Free Range** for untimed practice without incoming fire.
-3. Select **Keyboard + mouse** or **Xbox controller**, then choose **Enter the Yard**. Hold **RMB / LT** to scope and press **LMB / RT** to fire.
+3. Choose **Classic** to fire on press or **Sniper** to charge and fire on release.
+4. Select **Keyboard + mouse** or **Xbox controller**, then choose **Enter the Yard**. Hold **RMB / LT** to scope. Use **LMB / RT** to fire.
 
 For Xbox, connect the controller and press a button so the browser can detect it. Release the controls after starting or resuming. Click the page once if audio needs activation. Settings include separate mouse/controller sensitivity, stick deadzone and music volume.
 
@@ -19,7 +20,7 @@ For Xbox, connect the controller and press a button so the browser can detect it
 - **The Circuit:** a 90-second score attack against six moving voxel training bots. Watch their orange charge bars, dodge shots, use cover, and chain eliminations.
 - **Free Range:** unlimited practice with incoming fire disabled.
 - **The Switchyard:** an original industrial arena with three connected lanes, containers, crates, low cover, gantries, and distant skyline geometry.
-- **QS–01:** a five-round bolt-action rifle with a 150 ms scope-in, 820 ms bolt cycle, 1.85-second reload, and unlimited reserve magazines.
+- The **QS–01** holds five rounds, scopes in over 150 ms and reloads in 1.85 seconds. The bolt takes 820 ms in Classic and 1.5 seconds in Sniper. Reserve magazines are unlimited.
 - Precise head, torso, and limb hits; solid cover; normalized movement, sprinting, jumping, and crouching.
 - Collateral hits through aligned bots, multi-kill bonuses, digital dust explosions, tracers, hitmarkers and local records.
 - Original procedural music at 108 BPM: Euclidean rhythms and modular minor-pentatonic melodies. Streaks add layers; music has its own volume control.
@@ -31,9 +32,24 @@ For Xbox, connect the controller and press a button so the browser can detect it
 
 ### Find the rhythm
 
-Hold right mouse or LT to raise the scope, line up, then click left or pull RT. The visual scope and shot accuracy settle together after **150 ms** of uninterrupted scope time. A kill between **150–550 ms** earns a quickscope bonus. Holding the scope longer stays accurate; hip-fire has spread. The rifle lowers during cycling and reloads, then starts raising during the final 150 ms of the bolt cycle if scope is held. A trigger press up to **180 ms** early can wait for readiness. Releasing scope, pausing, reloading or respawning cancels a pending shot. Holding fire never repeats shots automatically.
+Both styles use the same timing. Hold right mouse or LT to raise the scope. The view and accuracy settle together after **150 ms**. A kill between **150–550 ms** earns a quickscope bonus. Holding the scope longer stays accurate. Hip-fire has spread.
 
-A torso or head hit eliminates a bot; limbs take two hits. Bullets pass through every intersected bot, hitting each once, and stop at the first solid surface. A collateral is **two or more eliminations with one round**.
+The scope lowers during cycling and reloads. Keep holding scope to raise it during the final 150 ms of the bolt cycle. A Classic press or Sniper release up to **180 ms** early can wait for readiness. Releasing scope, pausing, reloading or respawning cancels a pending shot or charge. Holding fire never repeats shots automatically.
+
+**Classic** is the default. A torso or head hit eliminates a bot. Limbs take two hits. The shot passes through every bot in its path, hitting each once.
+
+**Sniper** rewards timing the hold and the scope independently. Hold left mouse or RT to charge, scope in when the bots line up, then release fire. You can start holding during the bolt cycle. Power starts building once the bolt is ready. A double chirp and **FULL CHARGE** signal the cap.
+
+| Time held while ready | Power | Fresh bots in a line |
+| --- | --- | --- |
+| Tap | 50 | One headshot or half a body hit |
+| 0.5 s | 100 | One body hit |
+| 1.5 s | 200 | Two body hits |
+| 2.5 s | 300 | Three body hits |
+
+Each bot has 100 health. Unused power carries to the next bot. Headshots deal double damage, so they cost half the power. A surviving bot with a leg hit moves at 70% speed for six seconds of world time. **Both styles stop at solid cover.** A collateral is two or more eliminations with one round.
+
+Sniper adds momentum, braking and limited air steering. Press jump once per jump. Scoping alone keeps your walking speed. Charging slows you to **35% of walking speed** as you lose momentum. The tighter scope scales mouse and stick sensitivity with the zoom.
 
 ### Scoring and results
 
@@ -56,7 +72,7 @@ The results screen distinguishes successful shots from targets hit:
 - **Targets hit:** individual bots hit across all rounds, including nonlethal hits.
 - **Best chain:** the longest elimination chain. It can exceed 5 even though the points multiplier caps at 5×.
 
-**Ranks use quickscope eliminations:** B-rank starts at 7, A-rank at 15 and S-rank at 25. Your total score determines your local personal best.
+**Ranks use quickscope eliminations.** B-rank starts at 7, A-rank at 15 and S-rank at 25. Classic and Sniper have separate local Circuit records. Your existing best stays with Classic.
 
 In The Circuit, being downed respawns you with a loaded rifle and brief protection. Health regenerates after **3.5 seconds** without damage.
 
@@ -68,7 +84,8 @@ Choose **Keyboard + mouse** or **Xbox controller** above the start button or in 
 | --- | --- | --- |
 | Move | WASD / arrows | Left stick, analog |
 | Look | Mouse | Right stick |
-| Fire | Left click | RT, one shot per pull |
+| Classic fire | Left click | RT, one shot per pull |
+| Sniper charge and fire | Hold and release left mouse | Hold and release RT |
 | Hold scope | Right mouse | LT |
 | Hold sprint | Shift | Left stick click |
 | Jump | Space | A |
@@ -93,7 +110,7 @@ Set **Math music** to **0%** for effects only, or adjust **Master volume** to co
 
 Visit the HTTPS Pages site once and wait for **OFFLINE READY** in the menu. The service worker caches every runtime file, so the same address can reopen without a network connection. Browser storage can be cleared or evicted; the status is confirmation of a completed cache, not a guarantee of permanent storage. Updates activate after all old game tabs close.
 
-**Still seeing an older version?** Reload once while online so the update can download, close every QUICKSCOPER tab, then reopen the game. The menu footer should show **v0.3.0**. Closing tabs preserves your saved settings and personal best.
+**Still seeing an older version?** Reload once while online so the update can download, close every QUICKSCOPER tab, then reopen the game. The menu footer should show **v0.4.0**. Closing tabs preserves your saved settings and personal bests.
 
 There are no accounts, analytics, multiplayer services, remote assets, or external runtime requests. WebGL is required. Unsupported graphics show an explanation; audio, local storage, and offline caching are optional and fail gracefully.
 
@@ -114,7 +131,7 @@ npm run check
 npm run build
 ```
 
-`dist/` contains only the distributable game and license. `npm run benchmark` measures CPU mesh construction (not GPU FPS). `scripts/browser-check.cjs` uses Playwright as isolated CI tooling, not a game dependency. **v0.3.0 validation:** all 53 automated tests passed, along with the packaged Chromium browser checks. The workflow runs rendering/input tests, captures screenshots, and checks offline reload at `/QUICKSCOPER/` before deploying. It also emulates Xbox inputs through the real app, verifies collateral scoring/data-dust rendering and music lifecycle, and checks WebGL 1 fallback. v0.3.0 adds checks for the skins locker, the slow-motion clock after a real controller collateral, and paused-frame gating. Controller automation uses emulated standard Gamepad inputs; physical Xbox hardware was not available for testing. Real GPU performance and controller feel vary by device.
+`dist/` contains only the distributable game and license. `npm run benchmark` measures CPU mesh construction. The CI workflow runs `scripts/browser-check.cjs` with Playwright against the packaged game at `/QUICKSCOPER/`. It checks both play styles, offline reload, controller input, rendering, scoring, audio, pause and WebGL 1 fallback. Controller automation uses emulated standard Gamepad inputs. Physical Xbox hardware and GPU performance still need device testing.
 
 ## GitHub Pages
 
@@ -140,6 +157,12 @@ Set **Settings → Pages → Build and deployment → Source → GitHub Actions*
 See [engineering rules](AGENTS.md) and [design notes](docs/DESIGN.md).
 
 ## Borrowed from sibling projects
+
+v0.4.0 adapts three ideas from QSOL games for the Sniper play style.
+
+- [QwakeTF](https://github.com/QSOLKCB/QwakeTF/blob/main/src/weapons.js#L90-L103) supplies the charge curve, release timing, headshot multiplier and leg slowdown. Its [movement code](https://github.com/QSOLKCB/QwakeTF/blob/main/src/pmove.js#L54-L98) and [Sniper speed modifier](https://github.com/QSOLKCB/QwakeTF/blob/main/src/game.js#L382-L392) inform the movement profile. Spending leftover power on aligned bots is specific to QUICKSCOPER.
+- [AFTER-ZERO](https://github.com/QSOLKCB/AFTER-ZERO/blob/main/public/src/aim.js) scales look input with the projected field of view.
+- [Free-Vector](https://github.com/QSOLKCB/Free-Vector/blob/main/src/audio.js#L253) inspired the two-note charge cue.
 
 v0.3.0 brings in work from other QSOL repositories, all Apache-2.0:
 
