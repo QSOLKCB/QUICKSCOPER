@@ -18,7 +18,7 @@ The Xbox profile consumes only the W3C standard Gamepad mapping. Radial deadzone
 
 Mouse play starts immediately with ordinary movement events. Successful pointer lock allows unlimited movement. A browser that refuses or ignores the request leaves the game playable with a visible cursor. Holding Q suspends look while repositioning the cursor. Losing an acquired lock pauses the run, and a late grant after pause is released without resuming play.
 
-When right mouse stays down, releasing left sends a `pointermove` with only the right button held. A `pointerup` occurs when the last button comes up. Sniper checks the button mask as well as mouse release events. Only the first signal can consume a charge. Pointer cancellation clears the hold without firing.
+When right mouse stays down, releasing left sends a `pointermove` with only the right button held. A `pointerup` occurs when the last button comes up. Sniper accepts the right-only button mask while scoped and ignores movement with no buttons during pointer lock recentering. Only the first release signal can consume a charge. Pointer cancellation clears the hold without firing.
 
 The trigger buffer can defer a shot for at most 180 ms and never bypasses the bolt or reload. Scoped shots wait for 150 ms of continuous aim. The final 150 ms of the bolt cycle overlaps the scope raise. Aim release cancels a queued Classic shot. Lifecycle resets clear both styles. Collateral tracing gathers one nearest region per living bot, sorts by distance, and discards all intersections at or behind the nearest solid. Hit statistics count successful rounds separately from targets. Each kill still extends the existing chain, with an additional fixed multi-kill bonus.
 

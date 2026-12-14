@@ -93,6 +93,12 @@ const assert=require('node:assert/strict');
     await page.locator('#start').click();await page.waitForFunction(()=>document.pointerLockElement?.id==='world'&&document.getElementById('pause').hidden);
     // Reload cancels even with a full magazine. Unscoping alone keeps power.
     await button('mousedown',2);await button('mousedown');
+    // A zero-button recenter event is not a release of the left button.
+    await page.evaluate(()=>{
+      window.dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',buttons:0,button:-1}));
+      window.dispatchEvent(new MouseEvent('mousemove',{buttons:0}));
+    });
+    assert.equal(await page.locator('#ammo').textContent(),'05');
     await page.locator('#charge').waitFor({state:'visible'});
     await button('mouseup',2);assert.equal(await page.locator('#charge').isVisible(),true);
     await page.keyboard.press('r');await button('mouseup');

@@ -163,12 +163,13 @@ function releaseMouseShot(){
   game.releaseShot(aim);consumeEvents();updateHUD();
 }
 // With RMB held, letting go of LMB produces pointermove with buttons=2.
-// pointerup only arrives for the last button. Do not rely on mouseup alone.
-function checkMouseRelease(e){
-  if(e.pointerType==='mouse'&&!(e.buttons&1))releaseMouseShot();
-}
-window.addEventListener('pointermove',checkMouseRelease,true);
-window.addEventListener('pointerup',checkMouseRelease,true);
+// Ignore zero-button movement generated while pointer lock recenters.
+window.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse'&&aim&&e.buttons===2)releaseMouseShot();
+},true);
+window.addEventListener('pointerup',e=>{
+  if(e.pointerType==='mouse'&&e.button===0)releaseMouseShot();
+},true);
 window.addEventListener('pointercancel',e=>{
   if(e.pointerType==='mouse'&&mouseActive()){aim=false;game.resetWeaponInput();updateHUD();}
 });
@@ -177,7 +178,7 @@ window.addEventListener('mouseout',e=>{
   if(mouseActive()&&!mouseCaptured&&!e.relatedTarget){aim=false;game.resetWeaponInput();updateHUD();}
 });
 window.addEventListener('mousemove',e=>{
-  if(!(e.buttons&1))releaseMouseShot();
+  if(aim&&e.buttons===2)releaseMouseShot();
   if(!mouseActive()||(!mouseCaptured&&keys.has('KeyQ')))return;
   const scale=0.0021*prefs.sensitivity*lookScale(game.weapon.ads,game.options.sniper);
   game.player.yaw+=e.movementX*scale;game.player.pitch=clamp(game.player.pitch-e.movementY*scale*(prefs.invert?-1:1),-1.48,1.48);
