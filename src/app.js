@@ -152,16 +152,32 @@ window.addEventListener('keydown',e=>{
   const handled=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ControlLeft','ControlRight','ShiftLeft','ShiftRight','KeyC','KeyR','KeyM','KeyQ'];
   if(handled.includes(e.code))e.preventDefault();
   keys.add(e.code);
-  if(!e.repeat&&e.code==='KeyR'){game.reload();consumeEvents();}
+  if(!e.repeat&&e.code==='KeyR'){game.reload();consumeEvents();updateHUD();}
   if(!e.repeat&&e.code==='KeyM')announce(sound.toggle()?'SOUND OFF':'SOUND ON','',0.8);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 const mouseActive=()=>state==='playing'&&prefs.profile!=='xbox'&&(!mouseCaptured||document.pointerLockElement===canvas);
+function releaseMouseShot(){
+  // The first release consumes the hold. Later events for it are harmless.
+  if(!game.weapon.charging||!mouseActive())return;
+  game.releaseShot(aim);consumeEvents();updateHUD();
+}
+// With RMB held, letting go of LMB produces pointermove with buttons=2.
+// pointerup only arrives for the last button. Do not rely on mouseup alone.
+function checkMouseRelease(e){
+  if(e.pointerType==='mouse'&&!(e.buttons&1))releaseMouseShot();
+}
+window.addEventListener('pointermove',checkMouseRelease,true);
+window.addEventListener('pointerup',checkMouseRelease,true);
+window.addEventListener('pointercancel',e=>{
+  if(e.pointerType==='mouse'&&mouseActive()){aim=false;game.resetWeaponInput();updateHUD();}
+});
 window.addEventListener('mouseout',e=>{
   // The release may happen outside the preview. Discard the hold on exit.
   if(mouseActive()&&!mouseCaptured&&!e.relatedTarget){aim=false;game.resetWeaponInput();updateHUD();}
 });
 window.addEventListener('mousemove',e=>{
+  if(!(e.buttons&1))releaseMouseShot();
   if(!mouseActive()||(!mouseCaptured&&keys.has('KeyQ')))return;
   const scale=0.0021*prefs.sensitivity*lookScale(game.weapon.ads,game.options.sniper);
   game.player.yaw+=e.movementX*scale;game.player.pitch=clamp(game.player.pitch-e.movementY*scale*(prefs.invert?-1:1),-1.48,1.48);
@@ -175,8 +191,11 @@ window.addEventListener('mousedown',e=>{
 window.addEventListener('mouseup',e=>{
   if(!mouseActive())return;
   if(e.button===2){aim=false;game.releaseScope();updateHUD();}
-  if(e.button===0&&game.options.sniper){game.releaseShot(aim);consumeEvents();updateHUD();}
-});
+  if(e.button===0)releaseMouseShot();
+},true);
+window.addEventListener('click',e=>{
+  if(e.button===0&&e.detail>0&&!(e.buttons&1))releaseMouseShot();
+},true);
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('contextmenu',e=>{if(state==='playing')e.preventDefault();});
 const down=(...codes)=>codes.some(c=>keys.has(c));

@@ -23,6 +23,14 @@ const assert=require('node:assert/strict');
     browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
     const context=await browser.newContext({viewport:{width:1440,height:900}});page=await context.newPage();
     await page.addInitScript(()=>{window.__inputTrace=[];window.addEventListener('mousemove',e=>{if((e.movementX||e.movementY)&&window.__inputTrace.length<15)window.__inputTrace.push({dx:e.movementX,dy:e.movementY,locked:!!document.pointerLockElement});});});
+    // Simulate lost mouse compatibility events while preserving real pointer input.
+    await page.addInitScript(()=>{
+      for(const type of ['mouseup','click'])window.addEventListener(type,e=>{
+        if(!window.__dropMouseRelease||e.button!==0)return;
+        if(type==='mouseup')window.__droppedUp=true;
+        e.stopImmediatePropagation();
+      },true);
+    });
     const errors=[],badResponses=[];page.on('pageerror',error=>errors.push(error.message));
     page.on('response',response=>{if(response.status()>=400)badResponses.push(response.url());});
     await page.goto(url);await page.waitForFunction(()=>!document.getElementById('start').disabled);
@@ -100,6 +108,23 @@ const assert=require('node:assert/strict');
     assert.equal(await page.locator('#ammo').textContent(),'04');
     assert.equal(await page.locator('#charge').isHidden(),true);
     console.log('Offline Sniper: stored style, mouse cancel, full meter, one shot on release: PASS');
+    // Keep RMB held across two charges. The first release has no mouseup
+    // or click. The second gets every event, but must still fire only once.
+    await page.mouse.down({button:'right'});
+    for(const drop of [true,false]){
+      await page.waitForFunction(()=>document.getElementById('scope-tip').textContent==='STEADY AIM');
+      await page.evaluate(drop=>window.__dropMouseRelease=drop,drop);
+      await page.mouse.down();
+      await page.waitForFunction(()=>!document.getElementById('charge').hidden&&parseInt(document.getElementById('charge-value').textContent)>200);
+      if(!drop)await page.locator('#charge.full').waitFor({state:'visible'});
+      assert.equal(await page.locator('#ammo').textContent(),drop?'04':'03');
+      await page.mouse.up();
+      if(drop)assert.equal(await page.evaluate(()=>window.__droppedUp),true);
+      assert.equal(await page.locator('#charge').isHidden(),true);
+      assert.equal(await page.locator('#ammo').textContent(),drop?'03':'02');
+    }
+    await page.mouse.up({button:'right'});
+    console.log('Captured mouse: left release above 200 with missing mouseup and at 300 with all events: PASS');
     await page.keyboard.press('p');await page.locator('#pause').waitFor({state:'visible'});
     assert.deepEqual(errors,[]);assert.deepEqual(badResponses,[]);
     console.log('Chromium: rendered world pixels; mouse capture; firing; scope; reload; movement; pause; restart; persisted settings; offline subpath reload: PASS');

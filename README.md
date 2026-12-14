@@ -2,7 +2,7 @@
 
 **Snap in. Take the shot.** An original single-player quickscoping game, built directly on the web platform. No game engine. No frameworks. No runtime dependencies.
 
-[**Play QUICKSCOPER**](https://qsolkcb.github.io/QUICKSCOPER/) · **v0.4.0 — Sniper** · [Release notes](RELEASE_NOTES.md)
+[**Play QUICKSCOPER**](https://qsolkcb.github.io/QUICKSCOPER/) · **v0.4.1 — Sniper** · [Release notes](RELEASE_NOTES.md)
 
 The game turns the design brief in [IMPLEMENTATION.md](IMPLEMENTATION.md) into a complete game. That document is preserved as the original concept and unfinished sketch; the playable implementation lives in `index.html`, `style.css`, and `src/`.
 
@@ -112,7 +112,7 @@ Set **Math music** to **0%** for effects only, or adjust **Master volume** to co
 
 Visit the HTTPS Pages site once and wait for **OFFLINE READY** in the menu. The service worker caches every runtime file, so the same address can reopen without a network connection. Browser storage can be cleared or evicted; the status is confirmation of a completed cache, not a guarantee of permanent storage. Updates activate after all old game tabs close.
 
-**Still seeing an older version?** Reload once while online so the update can download, close every QUICKSCOPER tab, then reopen the game. The menu footer should show **v0.4.0**. Closing tabs preserves your saved settings and personal bests.
+**Still seeing an older version?** Reload once while online so the update can download, close every QUICKSCOPER tab, then reopen the game. The menu footer should show **v0.4.1**. Closing tabs preserves your saved settings and personal bests.
 
 There are no accounts, analytics, multiplayer services, remote assets, or external runtime requests. WebGL is required. Unsupported graphics show an explanation; audio, local storage, and offline caching are optional and fail gracefully.
 
