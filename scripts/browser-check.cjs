@@ -175,17 +175,22 @@ const assert=require('node:assert/strict');
       sound.play=type=>{if(type==='charged')window.__charged++;play(type);};
     });
     await padButton(7,1);await page.waitForFunction(()=>window.__qa.game.weapon.charge>0.25);
-    await page.screenshot({path:'artifacts/quickscoper-charging.png'});
     await page.evaluate(()=>window.__pad.connected=false);await page.locator('#pause').waitFor({state:'visible'});
     assert.equal(await page.evaluate(()=>window.__qa.game.weapon.charge),0);
+    const cuesBeforeResume=await page.evaluate(()=>window.__charged);
     await page.evaluate(()=>window.__pad.connected=true);await release();await page.locator('#resume').click();await release();
-    await padButton(6,1);await padButton(7,1);await page.waitForFunction(()=>window.__charged===1);
+    await padButton(6,1);await padButton(7,1);
+    await page.waitForFunction(()=>window.__qa.game.weapon.charge>0.25);
+    await page.screenshot({path:'artifacts/quickscoper-charging.png'});
+    // Capturing a frame can take an entire charge on software renderers.
+    // Wait for this hold's power independently of the canceled hold's cue.
+    await page.waitForFunction(()=>window.__qa.game.weapon.charge===1);
     assert.equal(await page.evaluate(()=>window.__qa.game.stats.shots),0);
     await padButton(7,0);await release();
     assert.equal(await page.evaluate(()=>window.__qa.game.stats.shots),1);
     assert.equal(await page.evaluate(()=>window.__qa.game.stats.kills),3);
     assert.equal(await page.evaluate(()=>window.__qa.game.bots[3].hp),100);
-    assert.equal(await page.evaluate(()=>window.__charged),1);
+    assert.equal(await page.evaluate(()=>window.__charged),cuesBeforeResume+1);
     // End the Circuit and check isolation from the original personal best.
     await page.evaluate(()=>{window.__qa.game.time=90;});
     await page.locator('#results').waitFor({state:'visible'});await page.locator('#results-menu').click();
