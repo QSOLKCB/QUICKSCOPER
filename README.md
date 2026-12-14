@@ -36,11 +36,11 @@ For Xbox, connect the controller and press a button so the browser can detect it
 
 Both styles use the same timing. Hold right mouse or LT to raise the scope. The view and accuracy settle together after **150 ms**. A kill between **150–550 ms** earns a quickscope bonus. Holding the scope longer stays accurate. Hip-fire has spread.
 
-The scope lowers during cycling and reloads. Keep holding scope to raise it during the final 150 ms of the bolt cycle. A Classic press or Sniper release up to **180 ms** early can wait for readiness. Releasing scope, pausing, reloading or respawning cancels a pending shot or charge. Holding fire never repeats shots automatically.
+The scope lowers during cycling and reloads. Keep holding scope to raise it during the final 150 ms of the bolt cycle. A Classic press or Sniper release up to **180 ms** early can wait for readiness. Lowering the scope cancels a pending Classic shot. Pausing, reloading or respawning clears pending shots and charges in both styles. Holding fire never repeats shots automatically.
 
 **Classic** is the default. A torso or head hit eliminates a bot. Limbs take two hits. The shot passes through every bot in its path, hitting each once.
 
-**Sniper** rewards timing the hold and the scope independently. Hold left mouse or RT to charge, scope in when the bots line up, then release fire. You can start holding during the bolt cycle. Power starts building once the bolt is ready. A double chirp and **FULL CHARGE** signal the cap.
+**Sniper** rewards timing the hold and the scope independently. Hold left mouse or RT to charge. Raise or lower the scope freely, then release fire to shoot. If you lower the scope before it settles, the shot uses hip-fire accuracy. Press **R / X** to cancel a charge, even with a full magazine. You can start holding during the bolt cycle. Power starts building once the bolt is ready. A double chirp and **FULL CHARGE** signal the cap. Power stays at 300 until you release fire or cancel.
 
 | Time held while ready | Power | Fresh bots in a line |
 | --- | --- | --- |

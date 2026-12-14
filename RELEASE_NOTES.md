@@ -5,7 +5,7 @@ Choose **Sniper** beside Classic in The Circuit or Free Range. Hold **left mouse
 - The meter starts at 50 power. Its marks show when you have enough for one, two or three fresh bots in a line. At **2.5 seconds** you hear a double chirp and see **FULL CHARGE**.
 - Headshots cost half the power. Leg hits slow surviving bots for six seconds. Cover stops the shot.
 - Sniper adds momentum, air steering and a tighter scope. Charging slows you to 35% of walk speed. The bolt takes 1.5 seconds.
-- Release scope first to cancel. Pausing, losing focus, disconnecting the controller, reloading or respawning also clears a hold.
+- Lowering the scope keeps your charge. Releasing both triggers together fires once, including at 300 power. To cancel, press **R / X**. Pausing, losing focus, disconnecting the controller or respawning also clears a hold.
 - **Classic** stays selected on first launch and keeps your existing record. Each style saves its own Circuit best. Both work offline.
 
 # v0.3.0 — Slow Burn

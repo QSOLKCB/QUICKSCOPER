@@ -32,7 +32,7 @@ const effects={particles:[],tracers:[],labels:[],rings:[],indicators:[],slowWave
 // Paused and results frames are static: VANILLAJS FrameGate skips redundant redraws.
 const frameGate=new FrameGate();let contextEpoch=0;
 function showError(message){$('error').hidden=false;$('error').textContent=message;}
-function clearInput(){keys.clear();aim=false;pad={connected:pad.connected};padJump=false;lastPadAim=false;controller.reset();game.releaseScope();$('charge').hidden=true;}
+function clearInput(){keys.clear();aim=false;pad={connected:pad.connected};padJump=false;lastPadAim=false;controller.reset();game.resetWeaponInput();$('charge').hidden=true;}
 function resetEffects(){particlePool.push(...effects.particles);effects.particles.length=0;effects.tracers.length=0;effects.labels.length=0;effects.rings.length=0;effects.indicators.length=0;effects.slowWave=0;feed=[];hitTime=0;damageTime=0;announcementUntil=0;$('announcement').replaceChildren();$('kill-feed').replaceChildren();}
 function updateBest(){
   const best=bests[bestKey()];
@@ -159,7 +159,7 @@ window.addEventListener('keyup',e=>keys.delete(e.code));
 const mouseActive=()=>state==='playing'&&prefs.profile!=='xbox'&&(!mouseCaptured||document.pointerLockElement===canvas);
 window.addEventListener('mouseout',e=>{
   // The release may happen outside the preview. Discard the hold on exit.
-  if(mouseActive()&&!mouseCaptured&&!e.relatedTarget){aim=false;game.releaseScope();updateHUD();}
+  if(mouseActive()&&!mouseCaptured&&!e.relatedTarget){aim=false;game.resetWeaponInput();updateHUD();}
 });
 window.addEventListener('mousemove',e=>{
   if(!mouseActive()||(!mouseCaptured&&keys.has('KeyQ')))return;
@@ -193,10 +193,12 @@ function pollController(){
     if(pad.pause){pauseGame();return;}
     padJump=padJump||pad.jump;
     if(pad.aim&&!lastPadAim)sound.play('scope');
-    if(!pad.aim&&lastPadAim)game.releaseScope();lastPadAim=pad.aim;
+    // Resolve simultaneous RT/LT release with the last visible aim.
+    if(pad.fireReleased&&!pad.reload)game.releaseShot(pad.aim||lastPadAim);
+    if(!pad.aim&&lastPadAim)game.releaseScope();
+    lastPadAim=pad.aim;
     if(pad.fire)game.requestShot(pad.aim);
     if(pad.reload)game.reload();
-    else if(pad.fireReleased)game.releaseShot(pad.aim);
     return;
   }
   const dialog=document.querySelector('dialog[open]');

@@ -121,12 +121,43 @@ test('holding through the bolt starts charging once ready without firing or slow
   g.releaseShot();assert.equal(g.stats.shots,2);
 });
 
+test('either release order fires once at the displayed power through 200 and beyond the cap',()=>{
+  for(const [count,power] of [[179,199],[180,200],[182,201],[240,250],[299,299],[300,300],[480,300]]){
+    for(const scopeFirst of [false,true]){
+      const g=lane(3);
+      g.requestShot(true);ticks(g,count,true);
+      assert.equal(sniperPower(g.weapon.charge),power);
+      if(scopeFirst)g.releaseScope();
+      assert.equal(g.stats.shots,0);
+      g.releaseShot(!scopeFirst);g.releaseScope();g.releaseShot();
+      assert.equal(g.stats.shots,1);assert.equal(g.weapon.ammo,4);
+      const shot=g.drainEvents().find(e=>e.type==='shot');
+      assert.equal(sniperPower(shot.charge),power);
+      assert.equal(shot.hit.hits.reduce((total,h)=>total+h.damage,0),power);
+    }
+  }
+});
+
+test('changing zoom keeps charging and dropping zoom during settle fires once at frozen power',()=>{
+  for(const elapsed of [0,1,17]){
+    const g=lane(0);
+    g.requestShot(true);ticks(g,182,true);ticks(g,58);
+    assert.equal(g.weapon.charging,true);assert.equal(sniperPower(g.weapon.charge),250);
+    g.releaseShot(true);ticks(g,elapsed,true);
+    assert.equal(g.stats.shots,0);
+    ticks(g,30);
+    assert.equal(g.stats.shots,1);assert.equal(g.weapon.ammo,4);
+    const shot=g.drainEvents().find(e=>e.type==='shot');
+    assert.equal(shot.quick,false);assert.equal(sniperPower(shot.charge),250);
+  }
+});
+
 test('release after a canceled charge or pending shot consumes no ammo',()=>{
-  for(const queued of [false,true])for(const action of ['unzoom','cancel','reload','respawn','end']){
+  for(const queued of [false,true])for(const action of ['reset','cancel','reload','respawn','end']){
     const g=lane(0);g.mode='run';g.weapon.ammo=4;
-    g.requestShot();ticks(g,120);
+    g.requestShot();ticks(g,300);
     if(queued)g.releaseShot(true);
-    if(action==='unzoom'){ticks(g,1,true);ticks(g,1);}
+    if(action==='reset')g.resetWeaponInput();
     if(action==='cancel')g.cancelShot();
     if(action==='reload')g.reload();
     if(action==='respawn'){g.player.invulnerable=0;g.player.vx=5;g.damage(100);assert.equal(g.player.vx,0);}
