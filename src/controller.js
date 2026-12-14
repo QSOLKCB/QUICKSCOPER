@@ -6,7 +6,7 @@ export function stick(x=0,y=0,deadzone=0.16,curve=1){
   const magnitude=clamp((length-deadzone)/(1-deadzone),0,1)**curve;
   return [x/length*magnitude,y/length*magnitude];
 }
-const neutral=()=>({connected:false,aim:false,fire:false,reload:false,jump:false,crouch:false,sprint:false,pause:false,accept:false,back:false,up:false,down:false,left:false,right:false,moveX:0,moveZ:0,lookX:0,lookY:0});
+const neutral=()=>({connected:false,aim:false,fire:false,fireReleased:false,reload:false,jump:false,crouch:false,sprint:false,pause:false,accept:false,back:false,up:false,down:false,left:false,right:false,moveX:0,moveZ:0,lookX:0,lookY:0});
 export class XboxInput {
   constructor(){this.identity='';this.index=-1;this.previous=new Array(17).fill(false);this.reset();}
   reset(){this.blocked=true;this.previous.fill(false);}
@@ -28,7 +28,9 @@ export class XboxInput {
     // A trigger held on a previous screen must never fire on entry.
     if(this.blocked){if(!held.some(Boolean)&&!move.some(Boolean)&&!look.some(Boolean))this.blocked=false;return out;}
     const edge=i=>held[i]&&!this.previous[i];
-    Object.assign(out,{moveX:move[0],moveZ:-move[1],lookX:look[0],lookY:look[1],aim:held[6],fire:edge(7),reload:edge(2),jump:edge(0),crouch:held[1]||held[11],sprint:held[10],pause:edge(9),accept:edge(0),back:edge(1),up:edge(12),down:edge(13),left:edge(14),right:edge(15)});
+    Object.assign(out,{moveX:move[0],moveZ:-move[1],lookX:look[0],lookY:look[1],aim:held[6],
+      fire:edge(7),fireReleased:this.previous[7]&&!held[7],
+      reload:edge(2),jump:edge(0),crouch:held[1]||held[11],sprint:held[10],pause:edge(9),accept:edge(0),back:edge(1),up:edge(12),down:edge(13),left:edge(14),right:edge(15)});
     this.previous=held;return out;
   }
 }

@@ -2,6 +2,14 @@
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const mix = (a, b, t) => a + (b - a) * t;
 export const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const HIP_FOV=82;
+export const viewFov=(ads,sniper,sprinting=false)=>mix(HIP_FOV+(sprinting?4:0),sniper?20:27,smooth(ads));
+// AFTER-ZERO matches on-screen aim speed to the projected view through the zoom.
+// Keep the original device-specific response for Classic.
+export function lookScale(ads,sniper,pad=false){
+  if(!sniper)return 1-ads*(pad?0.72:0.66);
+  return Math.tan(viewFov(ads,true)*Math.PI/360)/Math.tan(HIP_FOV*Math.PI/360);
+}
 export function forward(yaw, pitch = 0) {
   const c = Math.cos(pitch);
   return [Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c];

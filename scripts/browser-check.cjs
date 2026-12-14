@@ -65,19 +65,40 @@ const assert=require('node:assert/strict');
     await page.screenshot({path:'artifacts/quickscoper-game.png'});
     console.log('Firing, scope and reload: PASS');console.log('Input trace:',await page.evaluate(()=>window.__inputTrace));
     await page.keyboard.down('w');await page.waitForTimeout(250);await page.keyboard.up('w');
-    await page.keyboard.press('p');await page.locator('#pause').waitFor({state:'visible'});
+    await page.evaluate(()=>document.exitPointerLock());
+    await page.locator('#pause').waitFor({state:'visible'});
     const before=await page.locator('#time').textContent();await page.waitForTimeout(250);assert.equal(await page.locator('#time').textContent(),before);
-    console.log('Initial pause: PASS');
+    console.log('Losing an acquired pointer lock pauses play: PASS');
     await page.locator('#restart').click();await page.waitForFunction(()=>document.pointerLockElement?.id==='world'&&document.getElementById('pause').hidden);
     assert.equal(await page.locator('#ammo').textContent(),'05');assert.equal(await page.locator('#score').textContent(),'000000');
     await page.keyboard.press('p');await page.locator('#pause').waitFor({state:'visible'});await page.locator('#quit').click();
     console.log('Restart, pause and menu return: PASS');
     await page.locator('#settings-open').click();await page.locator('#reduced').check();await page.getByRole('button',{name:'ALL SET'}).click();
+    assert.equal(await page.locator('#style-classic').getAttribute('aria-pressed'),'true');
+    await page.locator('#style-sniper').click();
     // Cached repository-subpath navigation must still boot with networking disabled.
     await context.setOffline(true);await page.reload();await page.locator('#start').waitFor({state:'visible'});
     assert.equal(await page.locator('#start').isEnabled(),true);
+    assert.equal(await page.locator('#style-sniper').getAttribute('aria-pressed'),'true');
+    await page.locator('#mode-practice').click();
     await page.locator('#settings-open').click();assert.equal(await page.locator('#reduced').isChecked(),true);await page.getByRole('button',{name:'ALL SET'}).click();
     await page.locator('#start').click();await page.waitForFunction(()=>document.pointerLockElement?.id==='world'&&document.getElementById('pause').hidden);
+    // First charge is canceled. A full hold never spends ammo until release.
+    await button('mousedown',2);await button('mousedown');
+    await page.locator('#charge').waitFor({state:'visible'});
+    await button('mouseup',2);await button('mouseup');
+    assert.equal(await page.locator('#charge').isHidden(),true);
+    assert.equal(await page.locator('#ammo').textContent(),'05');
+    await button('mousedown');await page.locator('#charge').waitFor({state:'visible'});
+    await button('mousedown',2);
+    await page.locator('#charge.full').waitFor({state:'visible'});
+    assert.equal(await page.locator('#charge-value').textContent(),'300 PWR');
+    assert.equal(await page.locator('#ammo').textContent(),'05');
+    await page.screenshot({path:'artifacts/quickscoper-sniper.png'});
+    await button('mouseup');await button('mouseup',2);
+    assert.equal(await page.locator('#ammo').textContent(),'04');
+    assert.equal(await page.locator('#charge').isHidden(),true);
+    console.log('Offline Sniper: stored style, mouse cancel, full meter, one shot on release: PASS');
     await page.keyboard.press('p');await page.locator('#pause').waitFor({state:'visible'});
     assert.deepEqual(errors,[]);assert.deepEqual(badResponses,[]);
     console.log('Chromium: rendered world pixels; mouse capture; firing; scope; reload; movement; pause; restart; persisted settings; offline subpath reload: PASS');
@@ -115,7 +136,9 @@ const assert=require('node:assert/strict');
     await padButton(9,1);await page.locator('#pause').waitFor({state:'visible'});
     assert.equal(await page.evaluate(()=>window.__qa.sound.musicVoices.size),0);
     // Paused frames are static: the frame gate must skip redraws instead of re-rendering.
-    const gateBefore=await page.evaluate(()=>window.__qa.frameGate.stats());await page.waitForTimeout(400);
+    const gateBefore=await page.evaluate(()=>window.__qa.frameGate.stats());
+    // Count actual frames on software renderers, which can stall during capture.
+    await page.waitForFunction(n=>window.__qa.frameGate.stats().skipped>=n+6,gateBefore.skipped,{timeout:5000});
     const gateAfter=await page.evaluate(()=>window.__qa.frameGate.stats());
     assert.ok(gateAfter.skipped>gateBefore.skipped+5,'paused frames should be skipped');assert.ok(gateAfter.drawn-gateBefore.drawn<=1,'paused screen should not redraw');
     // Freeze the impact for visual inspection; hide only the pause panel.
@@ -141,6 +164,85 @@ const assert=require('node:assert/strict');
     assert.equal(await page.locator('#ammo').textContent(),'05');assert.equal(await page.locator('#score').textContent(),'000000');
     assert.deepEqual(errors,[]);
     console.log('Xbox emulation: buffered collateral, slow-motion moment, paused frame gating, data dust, music, one shot per trigger, analog movement/look, reload, neutral resume, disconnect pause, focus pause, menus and sliders: PASS');
+    await page.keyboard.press('p');await page.locator('#quit').click();
+    await page.locator('#style-sniper').click();await page.locator('#mode-run').click();
+    await page.locator('#start').click();await release();
+    await page.evaluate(()=>{
+      const g=window.__qa.game;g.player.invulnerable=100;g.player.pitch=Math.atan2(-0.4,10);
+      g.bots=[8,3,-2,-4].map((z,id)=>({...g.bots[id],x:0,z,think:99,moveX:0,moveZ:0}));
+      const sound=window.__qa.sound,play=sound.play.bind(sound);
+      window.__charged=0;
+      sound.play=type=>{if(type==='charged')window.__charged++;play(type);};
+    });
+    await padButton(7,1);await page.waitForFunction(()=>window.__qa.game.weapon.charge>0.25);
+    await page.evaluate(()=>window.__pad.connected=false);await page.locator('#pause').waitFor({state:'visible'});
+    assert.equal(await page.evaluate(()=>window.__qa.game.weapon.charge),0);
+    const cuesBeforeResume=await page.evaluate(()=>window.__charged);
+    await page.evaluate(()=>window.__pad.connected=true);await release();await page.locator('#resume').click();await release();
+    await padButton(6,1);await padButton(7,1);
+    await page.waitForFunction(()=>window.__qa.game.weapon.charge>0.25);
+    await page.screenshot({path:'artifacts/quickscoper-charging.png'});
+    // Capturing a frame can take an entire charge on software renderers.
+    // Wait for this hold's power independently of the canceled hold's cue.
+    await page.waitForFunction(()=>window.__qa.game.weapon.charge===1);
+    assert.equal(await page.evaluate(()=>window.__qa.game.stats.shots),0);
+    await padButton(7,0);await release();
+    assert.equal(await page.evaluate(()=>window.__qa.game.stats.shots),1);
+    assert.equal(await page.evaluate(()=>window.__qa.game.stats.kills),3);
+    assert.equal(await page.evaluate(()=>window.__qa.game.bots[3].hp),100);
+    assert.equal(await page.evaluate(()=>window.__charged),cuesBeforeResume+1);
+    // End the Circuit and check isolation from the original personal best.
+    await page.evaluate(()=>{window.__qa.game.time=90;});
+    await page.locator('#results').waitFor({state:'visible'});await page.locator('#results-menu').click();
+    assert.equal(await page.locator('#best-score').textContent(),'SNIPER BEST 900');
+    await page.locator('#style-classic').click();
+    assert.equal(await page.locator('#best-score').textContent(),'CLASSIC BEST —');
+    assert.deepEqual(errors,[]);
+    console.log('Xbox Sniper: disconnect cancel, one full-charge cue, RT release and separate bests: PASS');
+    await page.evaluate(()=>window.__pad.connected=false);
+    await page.waitForFunction(()=>!window.__qa.pad.connected);
+    await page.locator('#start').click();
+    assert.equal(await page.locator('#menu').isVisible(),true);
+    assert.equal(await page.locator('#profile').evaluate(el=>el===document.activeElement),true);
+    await page.close();
+
+    // Reproduce a preview that allows scripts but forbids pointer lock. Exercise
+    // the browser's actual denial path and real mouse buttons inside the frame.
+    page=await browser.newPage({viewport:{width:1100,height:760},serviceWorkers:'block'});
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.route('**/src/app.js',route=>route.fulfill({contentType:'text/javascript',
+      body:appSource+'\nglobalThis.__game=()=>game;'}));
+    await page.setContent(`<iframe style="border:0;width:1050px;height:730px" sandbox="allow-scripts allow-same-origin" src="${url}"></iframe>`);
+    const preview=page.frame({url});
+    await preview.locator('#help-open').click();await preview.getByRole('button',{name:'Close controls'}).click();
+    await preview.locator('#skins-open').click();await preview.getByRole('button',{name:'LOOKING SHARP'}).click();
+    await preview.locator('#style-sniper').click();await preview.locator('#start').click();
+    await preview.locator('#mouse-hint').waitFor({state:'visible'});
+    await preview.waitForFunction(()=>window.__game().time>0.25);
+    assert.equal(await preview.evaluate(()=>document.pointerLockElement),null);
+    assert.equal(await preview.locator('#pause').isHidden(),true);
+    const yaw=()=>preview.evaluate(()=>window.__game().player.yaw);
+    await page.mouse.move(500,320);const startYaw=await yaw();
+    await page.mouse.move(610,320);const turned=await yaw();assert.ok(turned>startYaw);
+    await page.keyboard.down('q');await page.mouse.move(500,320);await page.keyboard.up('q');
+    assert.equal(await yaw(),turned);
+    await page.mouse.down({button:'right'});await preview.waitForFunction(()=>window.__game().weapon.ads===1);
+    await page.mouse.down();await preview.locator('#charge').waitFor({state:'visible'});
+    await page.mouse.up();await page.mouse.up({button:'right'});
+    assert.equal(await preview.locator('#ammo').textContent(),'04');
+    await page.keyboard.press('p');await preview.locator('#pause').waitFor({state:'visible'});
+    const paused=await preview.evaluate(()=>window.__game().time);
+    await preview.locator('#resume').click();
+    await preview.waitForFunction(t=>window.__game().time>t,paused);
+    await preview.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    await preview.locator('#pause').waitFor({state:'visible'});
+    await preview.locator('#pause-settings').click();await preview.locator('#control-profile').selectOption('free');
+    await preview.getByRole('button',{name:'ALL SET'}).click();assert.equal(await preview.locator('#settings').isHidden(),true);
+    await preview.locator('#resume').click();
+    await preview.locator('#mouse-hint').waitFor({state:'visible'});
+    await page.screenshot({path:'artifacts/quickscoper-preview.png'});
+    assert.deepEqual(errors,[]);
+    console.log('Embedded preview: uncaptured mouse look, reposition, scope, release, pause, resume and focus loss: PASS');
     // Exercise the WebGL 1 fallback, including the point-sprite shader.
     const webgl1=await browser.newContext();const legacy=await webgl1.newPage();
     await legacy.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...rest){return type==='webgl2'?null:original.call(this,type,...rest);};});

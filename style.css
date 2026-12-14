@@ -12,3 +12,48 @@
 .skin{background:#101b19;border:1px solid #ffffff1f;padding:6px;text-align:left;font:9px monospace;letter-spacing:.8px;color:var(--muted);transition:border-color .15s,background .15s}
 .skin:hover{background:#ffffff0a}.skin[aria-pressed=true]{border-color:var(--acid);color:var(--cream);background:#deef8010}
 .skin img{display:block;width:100%;height:auto;margin-bottom:6px}.skin b{display:block;font-size:9px;color:inherit}.skin small{display:block;margin-top:3px;font-size:8px;line-height:1.4;color:var(--muted)}
+
+/* Classic and Sniper use the same input devices, with different trigger actions. */
+.mode-indicator,.style::after{width:9px;height:9px;border:1px solid currentColor;border-radius:50%}
+.mode.active .mode-indicator,.style[aria-pressed=true]::after{background:currentColor;box-shadow:inset 0 0 0 2px var(--ink)}
+.styles{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:410px;margin-top:14px}
+.style{position:relative;text-align:left;background:#101b19aa;border:1px solid var(--line);padding:11px 14px}
+.style:hover{background:#ffffff12}
+.style[aria-pressed=true]{color:var(--acid);border-color:#deef8080;background:#deef8010}
+.style::after{content:"";position:absolute;right:14px;top:13px;color:#ffffff50}
+.style[aria-pressed=true]::after{color:inherit}
+.style b{display:block;font-size:11px;letter-spacing:1.5px}
+.style small{display:block;font:10px monospace;color:var(--muted);margin-top:5px}
+.menu{overflow-y:auto}
+.tagline{margin-bottom:20px}
+.primary span{font-family:monospace}
+@media(min-width:801px) and (min-height:851px) and (max-height:940px){
+  .hero{padding:14px 0}h1{font-size:min(7.7vw,11vh);margin:20px 0}.tagline{margin-bottom:15px}
+}
+@media(max-height:850px){.styles{margin-top:10px}.style{padding:9px 14px}.tagline{margin-bottom:14px}}
+@media(max-height:780px) and (min-width:801px){
+  .hero{padding:12px 0}.hero .eyebrow{display:none}h1{font-size:64px;margin:10px 0 15px}
+  .tagline{font-size:18px}.control-guide{padding:8px 0}
+}
+@media(max-width:800px){.styles{max-width:390px}}
+@media(max-width:400px){.style{padding:10px}.style::after{right:9px}.style small{font-size:9px}}
+
+.charge{--meter:#ffd26b;position:absolute;top:calc(50% + 15vmin);left:50%;transform:translateX(-50%);width:clamp(180px,27vmin,238px);padding:9px 13px 8px;background:#0a1615e8;box-shadow:inset 0 0 0 1px #ffffff30;letter-spacing:1.2px;font:10px monospace}
+.charge.full{--meter:var(--acid);box-shadow:inset 0 0 0 1px #deef8099}
+.charge>div:first-child{display:flex;align-items:center;justify-content:space-between;letter-spacing:1.2px}
+.charge strong,.charge.full #charge-state{color:var(--meter)}
+.charge-track{position:relative;margin:7px 0 4px;height:6px;background:#ffffff29}
+.charge-track i{display:block;height:100%;background:var(--meter)}
+.charge-track::before,.charge-track::after{content:"";position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);border-top:2px solid white;left:20%}
+.charge-track::after{left:60%}
+.charge-scale{position:relative;height:10px;font-size:9px;color:#d7e0d5}
+.charge-scale span{position:absolute;left:20%;transform:translateX(-50%)}
+.charge-scale span:nth-child(2){left:60%}
+.charge-scale span:last-child{left:100%;transform:translateX(-100%)}
+.scope-tip{bottom:15%}
+.scope-tip:not(:empty){background:#071411c9;padding:5px 9px}
+@media(max-height:480px){.charge{top:calc(50% + 10vmin)}.scope-tip{bottom:13%}}
+
+#mouse-hint{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);padding:8px 11px;background:#071411c9;color:var(--cream);font:11px monospace;white-space:nowrap}
+#mouse-hint kbd{display:inline-block;padding:2px 5px;color:var(--acid);font-weight:bold}
+@media(max-width:800px){#mouse-hint{bottom:auto;top:14%;font-size:10px}}

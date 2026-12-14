@@ -1,4 +1,4 @@
-# QUICKSCOPER v0.3.0 implementation notes
+# QUICKSCOPER v0.4.0 implementation notes
 
 The opening brief asks for the feel of fast scope-and-shoot gameplay in a small, offline, single-player game using native browser technologies. The initial sketch had no executable HTML file and contained invalid shader assignment, incomplete camera matrices, mismatched buffer sizes, and unbounded timing. The implementation replaces those stubs with a coherent game while preserving the brief verbatim.
 
@@ -14,7 +14,9 @@ Offline installation is atomic: all runtime files must cache successfully before
 
 The cloud preview environment may not expose WebGL. CI therefore checks rendered pixels and graphics errors in Chromium using software rendering, alongside input/lifecycle/offline checks. Real GPU performance and subjective mouse feel still benefit from human playtesting.
 
-The Xbox profile consumes only the W3C standard Gamepad mapping. Radial deadzones preserve partial movement, a curved look response improves fine aim, and trigger hysteresis/edges preserve one-pull firing. Reconnect, focus loss, pause, restart and respawn require neutral controls. Mouse capture is required only in the mouse profile. Controller sampling is once per rendered frame; analog look applies per fixed tick, and jump edges persist until consumed by a tick.
+The Xbox profile consumes only the W3C standard Gamepad mapping. Radial deadzones preserve partial movement, a curved look response improves fine aim, and trigger hysteresis/edges preserve one-pull firing. Reconnect, focus loss, pause, restart and respawn require neutral controls. Controller sampling is once per rendered frame. Analog look applies per fixed tick, and jump edges persist until consumed by a tick.
+
+Mouse play starts immediately with ordinary movement events. Successful pointer lock allows unlimited movement. A browser that refuses or ignores the request leaves the game playable with a visible cursor. Holding Q suspends look while repositioning the cursor. Losing an acquired lock pauses the run, and a late grant after pause is released without resuming play.
 
 The trigger buffer is separate from `shoot()`: it can defer a press for at most 180 ms, but never bypasses the bolt or reload. Scoped shots wait for 150 ms of continuous aim. The final 150 ms of the bolt cycle overlaps the scope raise. Aim release and lifecycle resets cancel queued input. Collateral tracing gathers one nearest region per living bot, sorts by distance, and discards all intersections at or behind the nearest solid. Hit statistics count successful rounds separately from targets; each kill still extends the existing chain, with an additional fixed multi-kill bonus.
 
@@ -31,3 +33,13 @@ Slow-motion kill moments add a world clock to the simulation. `step(dt)` still r
 Skins are data (`src/skins.js`): rifle palettes with pattern decals drawn as extra boxes on rifle panels, and bot palettes per role plus optional detail geometry. RGB sums above 2.6 are emissive in the shader, which is how the glowing inlays and optics work. `scripts/skins.mjs` renders the menu swatches from the same data and rewrites the `SKIN_FILES` list in `sw.js`; `npm run check` fails if the cache list or swatches go missing.
 
 `src/frame-gate.js` is VANILLAJS's `FrameGate`, unchanged. Paused and results frames are presented through it with the screen state, pixel size and context epoch as the key. Every playing or menu frame, screen change, resize, settings change and context restoration invalidates it. With the default `preserveDrawingBuffer:false`, a skipped frame keeps the last composited image on screen.
+
+## v0.4.0 Sniper
+
+The play style is fixed for each run and independent of the input device. Classic keeps the original personal best key. Sniper uses `quickscoper.best.sniper`. Both use the same 120 Hz simulation, 150–550 ms quickscope window, combo scoring and 180 ms shot buffer.
+
+The Sniper trigger press arms a hold. Only the ready portion of each player tick adds power. The full-charge event fires once on reaching 2.5 seconds. Release freezes power and uses the same shot buffer as a Classic press, including its bolt and uninterrupted scope checks. Releasing scope first cancels. An Xbox disconnect, replacement or input reset cannot synthesize a release. The controller must return to neutral before a new press.
+
+QwakeTF gives a Sniper 300 movement units per second. Here 300 maps to the yard's existing walk speed of 5.1. The ground acceleration coefficient is 10, friction is 4, and the stop threshold and air steering cap are one third and one tenth of walk speed. Charging lowers desired speed to 35%. Momentum carries through a jump. The yard keeps its existing vertical scale and collision boxes. AFTER-ZERO's tangent ratio links look sensitivity to the 82° to 20° zoom.
+
+The meter and simulation share `sniperPower()`. Each surviving hit absorbs the available power. Each elimination consumes only the bot's remaining health, halved and rounded up for a headshot. The nearest solid still bounds the ordered hit list. Power exhaustion shortens that list and the visible tracer together. A leg slowdown runs on the bot's world clock and resets on spawn.

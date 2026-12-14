@@ -68,6 +68,8 @@ export class Sound {
     if(type==='kill'){this.tone(660,0.08,'sine',0.15);this.tone(990,0.12,'sine',0.13,0.06);}
     if(type==='collateral'){[440,660,880,1320].forEach((f,i)=>this.tone(f,0.16,'triangle',0.12,i*0.065));}
     if(type==='scope'){this.burst(0.065,0.12,1400);this.tone(230,0.06,'triangle',0.07,0,380);}
+    // Free-Vector's lock cue, played just once when the meter fills.
+    if(type==='charged'){for(const delay of [0,0.048])this.tone(noteHz(90),0.09,'sine',0.08,delay);}
     if(type==='reload'){this.burst(0.1,0.15,3000);this.tone(130,0.08,'square',0.04);}
     if(type==='loaded'){this.burst(0.07,0.2,4000);this.tone(220,0.05,'square',0.04);}
     if(type==='damage'){this.burst(0.14,0.2,600);this.tone(80,0.15,'triangle',0.2,0,30);}

@@ -1,7 +1,14 @@
 import {clamp, forward, seededRandom, boxAt, rayBox} from './math.js';
 import {makeWorld} from './world.js';
 import {Navigation} from './navigation.js';
-export const RULES = Object.freeze({duration:90, magazine:5, reload:1.85, bolt:0.82, adsIn:0.15, quickStart:0.15, quickEnd:0.55, fireBuffer:0.18, comboWindow:3.1, charge:1.15, slowmoScale:0.3, slowmoTime:0.45, slowmoRecover:7});
+export const RULES = Object.freeze({
+  duration:90, magazine:5, reload:1.85, bolt:0.82, adsIn:0.15, quickStart:0.15, quickEnd:0.55,
+  fireBuffer:0.18, comboWindow:3.1, charge:1.15, slowmoScale:0.3, slowmoTime:0.45, slowmoRecover:7,
+  // QwakeTF Sniper. The bots' orange warning timer (charge) is independent.
+  chargeTime:2.5, chargeMin:50, chargeMax:300, chargeSpeed:0.35, sniperBolt:1.5
+});
+// Show exactly the power a release would spend, including at the 100/200 thresholds.
+export const sniperPower=charge=>Math.floor(RULES.chargeMin+(RULES.chargeMax-RULES.chargeMin)*charge+1e-8);
 export function hitboxes(bot) {
   return [
     {part:'head',...boxAt(bot.x,bot.y+1.93,bot.z,0.52,0.5,0.52)},
@@ -36,6 +43,20 @@ export function traceShot(origin, direction, solids, bots, max=130) {
   return {...(hits[0]||end),hits,end};
 }
 export const trace=(...args)=>traceShot(...args);
+// Spend Sniper power front to back. Hard cover already clipped the trace.
+// Head hits cost half as much. Stop the tracer and hit list together.
+function applySniperPower(shot,power){
+  for(let i=0;i<shot.hits.length;i++){
+    const target=shot.hits[i],factor=target.part==='head'?2:1;
+    target.damage=Math.min(target.bot.hp,power*factor);
+    power-=Math.ceil(target.damage/factor);
+    if(power===0){
+      shot.hits.length=i+1;
+      shot.end=target;
+      break;
+    }
+  }
+}
 const occupied=(x,z,feet,height,r,b)=>
   feet+height>b.min[1]+0.001 && feet<b.max[1]-0.001 && x+r>b.min[0] && x-r<b.max[0] && z+r>b.min[2] && z-r<b.max[2];
 export function moveBody(body,dx,dz,solids,r=0.3,height=1.7) {
@@ -47,16 +68,46 @@ export function moveBody(body,dx,dz,solids,r=0.3,height=1.7) {
     if(!solids.some(b=>occupied(body.x,z,body.y,height,r,b))) body.z=z;
   }
 }
+// QwakeTF's Sniper walks at 300 units/s. Keep its ratios in Switchyard units.
+const WALK_SPEED=5.1, STOP_SPEED=WALK_SPEED/3, AIR_SPEED=WALK_SPEED/10;
+function moveSniper(p,wx,wz,dt,solids) {
+  const wishSpeed=Math.hypot(wx,wz);
+  let speed=Math.hypot(p.vx,p.vz);
+  if(p.grounded&&speed>0){
+    // Ease the braking threshold for small analog stick deflections.
+    const stop=wishSpeed>0?Math.min(wishSpeed,STOP_SPEED):STOP_SPEED;
+    const decay=Math.max(0,1-4*dt*Math.max(speed,stop)/speed);
+    p.vx*=decay;p.vz*=decay;speed*=decay;
+  }
+  if(wishSpeed>0){
+    // Only accelerate along the input direction. Air steering leaves momentum intact.
+    const nx=wx/wishSpeed,nz=wz/wishSpeed;
+    const target=p.grounded?wishSpeed:Math.min(wishSpeed,AIR_SPEED);
+    const gain=clamp(target-(p.vx*nx+p.vz*nz),0,10*wishSpeed*dt);
+    p.vx+=nx*gain;p.vz+=nz*gain;
+    // Prevent diagonal input from adding speed along a wall as one axis is blocked.
+    if(p.grounded){
+      const limit=Math.max(speed,wishSpeed),next=Math.hypot(p.vx,p.vz);
+      if(next>limit){p.vx*=limit/next;p.vz*=limit/next;}
+    }
+  }
+  const x=p.x,z=p.z,dx=p.vx*dt,dz=p.vz*dt;
+  moveBody(p,dx,dz,solids,0.3,p.crouch?1.12:1.75);
+  // Drop the blocked component only, including partial moves in collision substeps.
+  if(Math.abs(p.x-x-dx)>1e-8)p.vx=0;
+  if(Math.abs(p.z-z-dz)>1e-8)p.vz=0;
+}
 export class Game {
   constructor(mode='run',seed=23,options={}) {
-    this.mode=mode;this.options={slowmo:options.slowmo!==false};
+    this.mode=mode;this.options={slowmo:options.slowmo!==false,sniper:options.sniper===true};
+    this.boltTime=this.options.sniper?RULES.sniperBolt:RULES.bolt;
     // Slow-motion kill moments bend only the WORLD clock (bots, their attacks and
     // respawns). Aim, scope, bolt, movement and the Circuit timer stay real-time,
     // so every quickscope and fire-buffer window is unchanged.
     this.timeScale=1;this.slowmo=0;this.worldTime=0;this.random=seededRandom(seed);this.world=makeWorld();
     this.time=0;this.remaining=RULES.duration;this.finished=false;this.events=[];
-    this.player={x:0,y:0,z:18,yaw:0,pitch:0,vy:0,grounded:true,crouch:false,health:100,invulnerable:2};
-    this.weapon={ammo:RULES.magazine,bolt:0,reload:0,ads:0,adsTime:0,aiming:false,recoil:0,queued:0,queueAim:false};
+    this.player={x:0,y:0,z:18,yaw:0,pitch:0,vx:0,vy:0,vz:0,jumpHeld:false,grounded:true,crouch:false,health:100,invulnerable:2};
+    this.weapon={ammo:RULES.magazine,bolt:0,reload:0,ads:0,adsTime:0,aiming:false,recoil:0,queued:0,queueAim:false,charging:false,charge:0};
     this.stats={score:0,kills:0,shots:0,hits:0,targetsHit:0,collaterals:0,bestCollateral:0,heads:0,quick:0,deaths:0,bestCombo:0};
     this.combo=0;this.lastKill=-10;this.lastDamage=-10;this.bots=[];
     for(let i=0;i<6;i++) {const b={id:i};this.spawn(b,true);this.bots.push(b);}
@@ -71,18 +122,44 @@ export class Game {
       if(Math.hypot(s[0]-this.player.x,s[1]-this.player.z)>7 && !this.bots.some(b=>b!==bot&&b.alive&&Math.hypot(b.x-s[0],b.z-s[1])<2)) {spot=s;break;}
     }
     Object.assign(bot,{x:spot[0],y:0,z:spot[1],homeX:spot[0],homeZ:spot[1],hp:100,alive:true,
-      phase:this.random()*Math.PI*2,respawn:0,charge:0,wait:2+this.random()*3,flash:0,yaw:0,
+      phase:this.random()*Math.PI*2,respawn:0,charge:0,legSlow:0,wait:2+this.random()*3,flash:0,yaw:0,
       think:bot.id*0.03,visible:false,moveX:0,moveZ:0,strafe:bot.id%2?1:-1,turn:1+this.random()*2,evade:0,role:bot.id%3});
   }
   reload() {
     const w=this.weapon;
+    if(this.options.sniper)this.cancelShot();
     if(this.finished||w.reload>0||w.ammo===RULES.magazine) return false;
-    w.reload=RULES.reload;w.aiming=false;w.adsTime=0;w.queued=0;this.emit('reload');return true;
+    w.reload=RULES.reload;this.releaseScope();this.emit('reload');return true;
   }
-  cancelShot(){this.weapon.queued=0;}
+  cancelShot(){
+    const w=this.weapon;
+    w.queued=0;w.queueAim=false;w.charging=false;w.charge=0;
+  }
+  releaseScope(){
+    this.weapon.aiming=false;this.weapon.adsTime=0;this.cancelShot();
+  }
   requestShot(aimHeld=false) {
     const w=this.weapon;
-    if(this.finished||w.reload>0||w.bolt>RULES.fireBuffer)return null;
+    if(this.finished||w.reload>0)return null;
+    if(this.options.sniper){
+      if(w.charging||w.queued>0)return null;
+      if(!w.ammo){if(w.bolt<=RULES.fireBuffer)this.reload();return null;}
+      // A fresh hold can span the bolt cycle. It has no power or movement
+      // penalty until ready, and only the release can queue a shot.
+      w.charging=true;
+      return null;
+    }
+    return this.queueShot(aimHeld);
+  }
+  releaseShot(aimHeld=false){
+    // A canceled hold has no release edge. Freeze power while the scope settles.
+    if(!this.weapon.charging)return null;
+    this.weapon.charging=false;
+    return this.queueShot(aimHeld);
+  }
+  queueShot(aimHeld){
+    const w=this.weapon;
+    if(w.bolt>RULES.fireBuffer){this.cancelShot();return null;}
     if(!aimHeld){w.aiming=false;w.adsTime=0;}
     w.queued=RULES.fireBuffer;w.queueAim=aimHeld;
     if(w.bolt===0&&(!aimHeld||(w.aiming&&w.adsTime+1e-8>=RULES.quickStart)))return this.shoot();
@@ -94,20 +171,24 @@ export class Game {
     if(w.ammo===0) {this.reload();return null;}
     const accurate=w.aiming&&w.adsTime+1e-8>=RULES.quickStart;
     const quick=accurate&&w.adsTime<=RULES.quickEnd+1e-8;
-    const spread=accurate?0:(p.grounded?0.035:0.065);
+    const sniper=this.options.sniper,charge=w.charge;
+    const spread=accurate?0:sniper?0.01:(p.grounded?0.035:0.065);
     const direction=forward(p.yaw+(this.random()-0.5)*spread*2,p.pitch+(this.random()-0.5)*spread*2);
     const origin=[p.x,p.y+(p.crouch?1.08:1.68),p.z];
     const hit=traceShot(origin,direction,this.world.solids,this.bots);
-    w.ammo--;w.bolt=RULES.bolt;w.recoil=1;w.aiming=false;w.adsTime=0;w.queued=0;
-    this.stats.shots++;this.emit('shot',{hit,origin,quick});
+    if(sniper)applySniperPower(hit,sniperPower(charge));
+    w.ammo--;w.bolt=this.boltTime;w.recoil=1;this.releaseScope();
+    this.stats.shots++;this.emit('shot',{hit,origin,quick,charge});
     if(hit.hits.length)this.stats.hits++;
     let kills=0,headKill=false;
     for(const target of hit.hits) {
       const hit=target;
-      this.stats.targetsHit++;hit.bot.hp-=hit.part==='head'?150:hit.part==='body'?100:60;hit.bot.flash=0.16;
+      const damage=sniper?hit.damage:hit.part==='head'?150:hit.part==='body'?100:60;
+      if(sniper&&hit.part==='legs')hit.bot.legSlow=6;
+      this.stats.targetsHit++;hit.bot.hp-=damage;hit.bot.flash=0.16;
       hit.bot.evade=0.7;hit.bot.strafe=-(hit.bot.strafe||1);hit.bot.think=0;hit.bot.charge=0;hit.bot.wait=Math.max(0.65,hit.bot.wait);
       const killed=hit.bot.hp<=0;
-      this.emit('hit',{killed,head:hit.part==='head',quick,point:hit.point});
+      this.emit('hit',{killed,head:hit.part==='head',quick,damage,slowed:sniper&&hit.part==='legs',point:hit.point});
       if(killed) {
         hit.bot.alive=false;hit.bot.respawn=1.3+this.random();kills++;
         this.combo=this.time-this.lastKill<=RULES.comboWindow?this.combo+1:1;this.lastKill=this.time;
@@ -134,8 +215,9 @@ export class Game {
     const p=this.player;p.health=Math.max(0,p.health-amount);this.lastDamage=this.time;this.emit('damage',{from});
     if(p.health===0) {
       this.stats.deaths++;this.slowmo=0;this.stats.score=Math.max(0,this.stats.score-200);this.combo=0;
-      Object.assign(p,{x:0,y:0,z:18,vy:0,grounded:true,yaw:0,pitch:0,health:100,invulnerable:2.5,crouch:false});
-      Object.assign(this.weapon,{ammo:RULES.magazine,bolt:0,reload:0,aiming:false,ads:0,adsTime:0,queued:0});
+      Object.assign(p,{x:0,y:0,z:18,vx:0,vy:0,vz:0,jumpHeld:false,grounded:true,yaw:0,pitch:0,health:100,invulnerable:2.5,crouch:false});
+      this.releaseScope();
+      Object.assign(this.weapon,{ammo:RULES.magazine,bolt:0,reload:0,ads:0,recoil:0});
       this.emit('respawn');
     }
   }
@@ -146,28 +228,48 @@ export class Game {
     if(this.slowmo>0)this.timeScale=RULES.slowmoScale;
     else this.timeScale=Math.min(1,this.timeScale+(1-this.timeScale)*Math.min(1,dt*RULES.slowmoRecover)+dt*0.05);
     const worldDt=dt*this.timeScale;this.worldTime+=worldDt;
-    if(this.mode==='run') {this.remaining=Math.max(0,RULES.duration-this.time);if(this.remaining<=0){this.finished=true;this.emit('end');return;}}
+    if(this.mode==='run') {this.remaining=Math.max(0,RULES.duration-this.time);if(this.remaining<=0){this.finished=true;this.releaseScope();this.emit('end');return;}}
     const p=this.player,w=this.weapon;
     p.invulnerable=Math.max(0,p.invulnerable-dt);
     if(this.time-this.lastDamage>3.5) p.health=Math.min(100,p.health+dt*14);
     if(this.time-this.lastKill>RULES.comboWindow)this.combo=0;
-    const hadReload=w.reload>0;
-    w.bolt=Math.max(0,w.bolt-dt);w.reload=Math.max(0,w.reload-dt);w.recoil=Math.max(0,w.recoil-dt*5.5);
+    const hadReload=w.reload>0,readyDt=Math.max(0,dt-w.bolt);
+    w.bolt=w.bolt<=dt+1e-8?0:w.bolt-dt;
+    w.reload=w.reload<=dt+1e-8?0:w.reload-dt;
+    w.recoil=Math.max(0,w.recoil-dt*5.5);
     if(hadReload&&w.reload===0) {w.ammo=RULES.magazine;this.emit('loaded');}
-    const sprint=!!input.sprint&&!input.aim&&!p.crouch;
+    if(w.aiming&&!input.aim)this.releaseScope();
+    // Only ready ticks add power. A held trigger never fires at the cap.
+    const charging=w.charging&&w.bolt===0;
+    if(charging&&w.charge<1){
+      w.charge+=readyDt/RULES.chargeTime;
+      if(w.charge>=1-1e-8){w.charge=1;this.emit('charged');}
+    }
+    const sprint=!!input.sprint&&!input.aim&&!p.crouch&&!charging;
     // Raise the scope during the final 150 ms of cycling; the bolt still gates fire.
-    w.aiming=!!input.aim&&!sprint&&w.reload===0&&w.bolt<=RULES.adsIn;
+    w.aiming=!!input.aim&&!sprint&&w.reload===0&&w.bolt<=RULES.adsIn+1e-8;
     w.adsTime=w.aiming?w.adsTime+dt:0;
     w.ads=clamp(w.ads+(w.aiming?dt/RULES.adsIn:-dt/0.12),0,1);
     const wantCrouch=!!input.crouch;
     if(wantCrouch||!this.world.solids.some(b=>occupied(p.x,p.z,p.y,1.75,0.3,b)))p.crouch=wantCrouch;
     let dx=Number.isFinite(input.moveX)?clamp(input.moveX,-1,1):Number(!!input.right)-Number(!!input.left);
     let dz=Number.isFinite(input.moveZ)?clamp(input.moveZ,-1,1):Number(!!input.forward)-Number(!!input.back);
-    const length=Math.max(1,Math.hypot(dx,dz));dx/=length;dz/=length;
-    const speed=p.crouch?2.6:w.aiming?3.2:sprint?8.2:5.1;
-    this.moving=Math.hypot(dx,dz)>0;this.sprinting=sprint&&this.moving;
-    moveBody(p,(Math.cos(p.yaw)*dx+Math.sin(p.yaw)*dz)*speed*dt,(Math.sin(p.yaw)*dx-Math.cos(p.yaw)*dz)*speed*dt,this.world.solids,0.3,p.crouch?1.12:1.75);
-    if(input.jump&&p.grounded&&!p.crouch) {p.vy=7.2;p.grounded=false;}
+    const length=Math.hypot(dx,dz),sniper=this.options.sniper;
+    if(length>1){dx/=length;dz/=length;}
+    if(input.jump&&p.grounded&&!p.crouch&&(!sniper||!p.jumpHeld)) {p.vy=7.2;p.grounded=false;}
+    const speed=charging?WALK_SPEED*RULES.chargeSpeed:
+      p.crouch?2.6:w.aiming&&!sniper?3.2:sprint?8.2:WALK_SPEED;
+    const cs=Math.cos(p.yaw),sn=Math.sin(p.yaw);
+    const wx=(cs*dx+sn*dz)*speed,wz=(sn*dx-cs*dz)*speed;
+    if(sniper){
+      p.jumpHeld=!!input.jump;
+      moveSniper(p,wx,wz,dt,this.world.solids);
+      this.moving=Math.hypot(p.vx,p.vz)>0.001;
+    }else{
+      moveBody(p,wx*dt,wz*dt,this.world.solids,0.3,p.crouch?1.12:1.75);
+      this.moving=length>0;
+    }
+    this.sprinting=sprint&&this.moving&&length>0&&(!sniper||!p.crouch);
     const oldY=p.y;p.vy-=20*dt;p.y+=p.vy*dt;p.grounded=false;
     let floor=0;
     for(const b of this.world.solids) if(p.x+0.28>b.min[0]&&p.x-0.28<b.max[0]&&p.z+0.28>b.min[2]&&p.z-0.28<b.max[2]) {
@@ -177,9 +279,12 @@ export class Game {
     }
     if(p.y<=floor){p.y=floor;p.vy=0;p.grounded=true;}
     if(w.queued>0){
-      if(w.queueAim&&!input.aim)w.queued=0;
+      if(w.queueAim&&!input.aim)this.cancelShot();
       else if(w.bolt===0&&w.reload===0&&(!w.queueAim||(w.aiming&&w.adsTime+1e-8>=RULES.quickStart)))this.shoot();
-      else w.queued=Math.max(0,w.queued-dt);
+      else {
+        w.queued-=dt;
+        if(w.queued<=0)this.cancelShot();
+      }
     }
     for(const bot of this.bots) this.updateBot(bot,worldDt);
   }
@@ -221,7 +326,8 @@ export class Game {
         if(!this.world.solids.some(box=>occupied(b.x+x*0.75,b.z+z*0.75,b.y,2.2,0.42,box))){b.moveX=x;b.moveZ=z;break;}
       }
     }
-    const speed=(b.evade>0?3.1:b.role===1?2.2:1.8)*(b.charge>0?0.22:1);
+    const speed=(b.evade>0?3.1:b.role===1?2.2:1.8)*(b.charge>0?0.22:1)*(b.legSlow>0?0.7:1);
+    if(b.legSlow>0)b.legSlow=Math.max(0,b.legSlow-dt);
     moveBody(b,(b.moveX||0)*speed*dt,(b.moveZ||0)*speed*dt,this.world.solids,0.4,2.2);
     b.yaw=Math.atan2(-(p.x-b.x),-(p.z-b.z));
     if(this.mode==='practice')return;

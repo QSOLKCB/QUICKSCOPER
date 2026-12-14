@@ -1,4 +1,4 @@
-import {mix, smooth, perspective, view, multiply, transform} from './math.js';
+import {mix, smooth, viewFov, perspective, view, multiply, transform} from './math.js';
 import {RIFLE_SKINS, BOT_SKINS, DEFAULT_SKINS, normalizeSkins, weaponPattern} from './skins.js';
 const VS=`attribute vec3 aPosition; attribute vec3 aNormal; attribute vec3 aColor;
 uniform mat4 uVP; uniform vec3 uEye; uniform float uDust; uniform float uPointScale;
@@ -136,7 +136,7 @@ export class Renderer {
     }else{
       const bob=game.moving&&p.grounded&&!reduced?Math.sin(game.time*(game.sprinting?15:11))*0.025*(1-w.ads):0;
       eye=[p.x,p.y+(p.crouch?1.08:1.68)+bob,p.z];yaw=p.yaw;pitch=p.pitch+(reduced?0:w.recoil*0.018);
-      fov=mix(82+(game.sprinting?4:0),27,smooth(w.ads));
+      fov=viewFov(w.ads,game.options.sniper,game.sprinting);
     }
     gl.clearColor(0.54,0.64,0.64,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const vp=multiply(perspective(fov*Math.PI/180,this.width/this.height),view(eye,yaw,pitch));this.lastVP=vp;
@@ -147,7 +147,7 @@ export class Renderer {
     this.drawMesh(dynamic);
     // Additive glow: tracers and slow-motion air ripples.
     const glow=this.glowMesh.clear();
-    for(const t of effects.tracers){const k=Math.min(1,t.life/0.05);glow.line(t.origin,t.point,t.enemy?0.014:0.006,t.enemy?[1*k,0.35*k,0.16*k]:[1*k,0.9*k,0.6*k]);}
+    for(const t of effects.tracers){const k=Math.min(1,t.life/0.05);glow.line(t.origin,t.point,t.enemy?0.014:0.006+t.charge*0.006,t.enemy?[1*k,0.35*k,0.16*k]:[1*k,0.9*k,0.6*k]);}
     for(const r of effects.rings||[]){const k=Math.max(0,r.life/r.max);glow.ring(r.pos,r.dir,r.radius,0.006+r.radius*0.05,[0.4*k,0.38*k,0.3*k]);}
     if(glow.length){
       gl.uniform1f(this.dust,2);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
@@ -209,7 +209,7 @@ export class Renderer {
     box(0,0.08,-0.02,0.065,0.045,0.27,edge);box(0,0.12,0.06,0.06,0.09,0.045,metal);box(0,0.12,-0.17,0.06,0.09,0.045,metal);
     tube(0,0.17,-0.07,0.048,0.36,metal);tube(0,0.17,0.135,0.065,0.12,edge);tube(0,0.17,0.197,0.053,0.006,finish.lens);
     tube(0,0.17,-0.27,0.062,0.09,edge);box(0,0.23,-0.075,0.04,0.03,0.045,metal);
-    const bolt=w.bolt>0?Math.sin((1-w.bolt/0.82)*Math.PI)*0.13:0;
+    const bolt=w.bolt>0?Math.sin((1-w.bolt/game.boltTime)*Math.PI)*0.13:0;
     box(0.105,0.015,0.07+bolt,0.12,0.025,0.025,edge);box(0.16,0.005,0.07+bolt,0.04,0.05,0.045,metal);
     box(0,-0.036,-0.28,0.115,0.1,0.045,stripe);
     // Gloves and sleeves.
