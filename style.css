@@ -53,3 +53,7 @@
 .scope-tip{bottom:15%}
 .scope-tip:not(:empty){background:#071411c9;padding:5px 9px}
 @media(max-height:480px){.charge{top:calc(50% + 10vmin)}.scope-tip{bottom:13%}}
+
+#mouse-hint{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);padding:8px 11px;background:#071411c9;color:var(--cream);font:11px monospace;white-space:nowrap}
+#mouse-hint kbd{display:inline-block;padding:2px 5px;color:var(--acid);font-weight:bold}
+@media(max-width:800px){#mouse-hint{bottom:auto;top:14%;font-size:10px}}

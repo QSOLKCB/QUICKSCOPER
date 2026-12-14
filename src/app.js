@@ -15,7 +15,7 @@ const prefs={sensitivity:1,volume:0.45,musicVolume:0.3,padSensitivity:1,deadzone
 if(stored&&typeof stored==='object'){
   for(const key of ['sensitivity','volume'])if(typeof stored[key]==='number'&&Number.isFinite(stored[key]))prefs[key]=clamp(stored[key],key==='volume'?0:0.3,key==='volume'?1:2.5);
   for(const [key,min,max] of [['musicVolume',0,1],['padSensitivity',0.3,2.5],['deadzone',0.05,0.35]])if(Number.isFinite(stored[key]))prefs[key]=clamp(stored[key],min,max);
-  if(['mouse','xbox'].includes(stored.profile))prefs.profile=stored.profile;
+  if(['mouse','free','xbox'].includes(stored.profile))prefs.profile=stored.profile;
   for(const key of ['sniper','invert','reduced','lowQuality','slowmo'])if(typeof stored[key]==='boolean')prefs[key]=stored[key];
   prefs.skins=normalizeSkins(stored.skins);
 }
@@ -26,6 +26,7 @@ for(const key of ['quickscoper.best','quickscoper.best.sniper']){
   bests[key]=Number.isFinite(best)&&best>=0?best:0;
 }
 let selectedMode='run',game=new Game('practice'),renderer=null,graphicsLost=false,state='menu',keys=new Set(),aim=false;
+let mouseCaptured=false;
 let pad={},padJump=false,lastPadAim=false,last=0,accumulator=0,hudElapsed=0,controllerStatus='',announcementUntil=0,hitTime=0,hitHead=false,hitKilled=false,damageTime=0,feed=[];
 const effects={particles:[],tracers:[],labels:[],rings:[],indicators:[],slowWave:0},particlePool=[];
 // Paused and results frames are static: VANILLAJS FrameGate skips redundant redraws.
@@ -54,7 +55,7 @@ function syncPrefs(){
   $('deadzone').value=prefs.deadzone;$('deadzone-output').value=`${Math.round(prefs.deadzone*100)}%`;
   $('profile').value=prefs.profile;$('control-profile').value=prefs.profile;
   const xbox=prefs.profile==='xbox';
-  $('menu-note').textContent=xbox?'XBOX · A TO START · CLICK ONCE FOR AUDIO':'KEYBOARD + MOUSE · ESC TO PAUSE';
+  $('menu-note').textContent=xbox?'XBOX · A TO START · CLICK ONCE FOR AUDIO':prefs.profile==='free'?'HOLD Q TO REPOSITION MOUSE · ESC TO PAUSE':'KEYBOARD + MOUSE · ESC TO PAUSE';
   $('guide-move').textContent=xbox?'LS':'W A S D';$('guide-aim').textContent=xbox?'LT':'RMB';$('guide-fire').textContent=xbox?'RT':'LMB';$('guide-reload').textContent=xbox?'X':'R';
   sound.setVolume(prefs.volume);sound.setMusicVolume(prefs.musicVolume);storage.set('quickscoper.settings',prefs);
   game.options.slowmo=prefs.slowmo;renderer?.setSkins(prefs.skins);syncSkinButtons();frameGate.invalidate();
@@ -66,6 +67,11 @@ for(const id of ['profile','control-profile'])$(id).addEventListener('change',()
 function openSettings(){sound.start();$('settings').showModal();}
 $('settings-open').onclick=openSettings;$('pause-settings').onclick=openSettings;
 $('help-open').onclick=()=>$('help').showModal();
+// Previews may disallow form submission, including method="dialog".
+for(const button of document.querySelectorAll('dialog .close, dialog .primary')){
+  button.type='button';
+  button.onclick=()=>button.closest('dialog').close();
+}
 // Skins wardrobe (adapted from Bullet-Time). Cosmetic only.
 function buildSkins(){
   for(const group of [{key:'rifle',title:'QS–01 FINISH',skins:RIFLE_SKINS,prefix:'rifle'},{key:'bots',title:'TRAINING BOTS',skins:BOT_SKINS,prefix:'bots'}]){
@@ -85,27 +91,36 @@ function openSkins(){sound.start();$('skins').showModal();}
 $('skins-open').onclick=openSkins;$('pause-skins').onclick=openSkins;buildSkins();
 function setScreen(next){
   state=next;frameGate.invalidate();if(next!=='playing')sound.stopMusic();$('menu').hidden=next!=='menu';$('pause').hidden=next!=='paused';$('results').hidden=next!=='results';$('hud').hidden=next==='menu'||next==='results';
+  if(next!=='playing')mouseCaptured=false;
+  $('mouse-hint').hidden=next!=='playing'||prefs.profile==='xbox'||mouseCaptured;
 }
-function requestLock(){
-  if(!renderer)return;
+function readyToPlay(){
+  if(!renderer||graphicsLost||document.hidden)return false;
+  if(prefs.profile!=='xbox'||pad.connected)return true;
+  // Keep the device selector accessible if a saved controller is missing.
+  if(state==='results')menu();
+  if(state==='menu')$('profile').focus();
+  else $('lock-message').textContent='Connect an Xbox controller and press a button, or choose keyboard + mouse in Settings.';
+  return false;
+}
+function enterGame(){
   $('lock-message').textContent='';sound.start();
-  if(prefs.profile==='xbox'){
-    if(!pad.connected){$('lock-message').textContent='Connect an Xbox controller and press a button to wake it, then resume. You can also choose keyboard + mouse in Settings.';return;}
-    clearInput();setScreen('playing');last=performance.now();accumulator=0;return;
+  // Start with ordinary mouse input. Embedded browsers may reject capture,
+  // omit the API, or never send a pointerlockchange event.
+  clearInput();setScreen('playing');canvas.focus({preventScroll:true});
+  last=performance.now();accumulator=0;
+  if(prefs.profile==='mouse'&&canvas.requestPointerLock){
+    try{canvas.requestPointerLock()?.catch(()=>{});}catch{/* Keep playing without capture. */}
   }
-  if(!canvas.requestPointerLock){$('lock-message').textContent='This browser needs Pointer Lock support. Try a desktop browser with a mouse.';return;}
-  try{
-    const result=canvas.requestPointerLock();
-    result?.catch(()=>{$('lock-message').textContent='Mouse capture was blocked. Click Back to the yard to try again.';});
-  }catch{$('lock-message').textContent='Mouse capture was blocked. Click Back to the yard to try again.';}
 }
+function resumeGame(){if(readyToPlay())enterGame();}
 function startRun(){
-  if(!renderer)return;
-  game=new Game(selectedMode,Date.now()>>>0,{slowmo:prefs.slowmo,sniper:prefs.sniper});clearInput();resetEffects();accumulator=0;
+  if(!readyToPlay())return;
+  game=new Game(selectedMode,Date.now()>>>0,{slowmo:prefs.slowmo,sniper:prefs.sniper});resetEffects();
   $('weapon-name').textContent=prefs.sniper?'QS–01 / SNIPER':'QS–01 / BOLT ACTION';
   $('hud-mode').textContent=selectedMode==='run'?'THE CIRCUIT / 90 SEC':'FREE RANGE / PRACTICE';
   $('timer-label').textContent=selectedMode==='run'?'TIME REMAINING':'NO TIME LIMIT';
-  setScreen('paused');requestLock();sound.play('start');
+  enterGame();sound.play('start');
   if(prefs.sniper)announce('SNIPER',`Hold ${prefs.profile==='xbox'?'RT':'LMB'} to charge. Release to fire.`,2.3);
   else announce(selectedMode==='run'?'MAKE IT COUNT.':'FIND YOUR RHYTHM.',selectedMode==='run'?'90 seconds. Stack those quickscopes.':'No timer. No incoming fire.',2.3);
   updateHUD();
@@ -121,39 +136,44 @@ function menu(){
   resetEffects();game=new Game('practice');updateBest();$('start').focus();
 }
 $('start').onclick=startRun;$('restart').onclick=startRun;$('play-again').onclick=startRun;
-$('resume').onclick=requestLock;$('quit').onclick=menu;$('results-menu').onclick=menu;
+$('resume').onclick=resumeGame;$('quit').onclick=menu;$('results-menu').onclick=menu;
 document.addEventListener('pointerlockchange',()=>{
   if(document.pointerLockElement===canvas){
-    if(state==='paused'){setScreen('playing');clearInput();last=performance.now();accumulator=0;}
-    else if(state!=='playing')document.exitPointerLock();
-  }else if(state==='playing'&&prefs.profile==='mouse')pauseGame();
+    // A late grant must never resume a run after blur, pause or a menu change.
+    if(state!=='playing'||prefs.profile!=='mouse'){document.exitPointerLock();return;}
+    mouseCaptured=true;$('mouse-hint').hidden=true;
+  }else if(mouseCaptured)pauseGame();
 });
-document.addEventListener('pointerlockerror',()=>{if(state==='paused')$('lock-message').textContent='Click Back to the yard to capture the mouse. If blocked, open this page directly in a desktop browser.';});
 window.addEventListener('blur',pauseGame);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();});
 window.addEventListener('keydown',e=>{
   if(state!=='playing')return;
   if(['KeyP','Escape','Tab'].includes(e.code)){e.preventDefault();pauseGame();return;}
-  const handled=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ControlLeft','ControlRight','ShiftLeft','ShiftRight','KeyC','KeyR','KeyM'];
+  const handled=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','ControlLeft','ControlRight','ShiftLeft','ShiftRight','KeyC','KeyR','KeyM','KeyQ'];
   if(handled.includes(e.code))e.preventDefault();
   keys.add(e.code);
   if(!e.repeat&&e.code==='KeyR'){game.reload();consumeEvents();}
   if(!e.repeat&&e.code==='KeyM')announce(sound.toggle()?'SOUND OFF':'SOUND ON','',0.8);
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
+const mouseActive=()=>state==='playing'&&prefs.profile!=='xbox'&&(!mouseCaptured||document.pointerLockElement===canvas);
+window.addEventListener('mouseout',e=>{
+  // The release may happen outside the preview. Discard the hold on exit.
+  if(mouseActive()&&!mouseCaptured&&!e.relatedTarget){aim=false;game.releaseScope();updateHUD();}
+});
 window.addEventListener('mousemove',e=>{
-  if(state!=='playing'||prefs.profile!=='mouse'||document.pointerLockElement!==canvas)return;
+  if(!mouseActive()||(!mouseCaptured&&keys.has('KeyQ')))return;
   const scale=0.0021*prefs.sensitivity*lookScale(game.weapon.ads,game.options.sniper);
   game.player.yaw+=e.movementX*scale;game.player.pitch=clamp(game.player.pitch-e.movementY*scale*(prefs.invert?-1:1),-1.48,1.48);
 });
 window.addEventListener('mousedown',e=>{
-  if(state!=='playing'||prefs.profile!=='mouse'||document.pointerLockElement!==canvas)return;
+  if(!mouseActive())return;
   e.preventDefault();
   if(e.button===2){if(!aim)sound.play('scope');aim=true;}
   if(e.button===0){game.requestShot(aim);consumeEvents();updateHUD();}
 });
 window.addEventListener('mouseup',e=>{
-  if(state!=='playing'||prefs.profile!=='mouse'||document.pointerLockElement!==canvas)return;
+  if(!mouseActive())return;
   if(e.button===2){aim=false;game.releaseScope();updateHUD();}
   if(e.button===0&&game.options.sniper){game.releaseShot(aim);consumeEvents();updateHUD();}
 });
@@ -164,7 +184,8 @@ function input(){if(prefs.profile==='xbox'){const jump=padJump;padJump=false;ret
 function pollController(){
   const wasConnected=pad.connected;
   try{pad=controller.sample(navigator.getGamepads?.(),prefs.deadzone);}catch{pad={connected:false};}
-  const message=pad.connected?'XBOX READY · RELEASE CONTROLS AFTER RESUMING':'XBOX: CONNECT, THEN PRESS A BUTTON';
+  const message=pad.connected?'XBOX READY · RELEASE CONTROLS AFTER RESUMING':
+    prefs.profile==='xbox'?'CONNECT A CONTROLLER AND PRESS A BUTTON OR CHOOSE KEYBOARD + MOUSE':'XBOX: CONNECT, THEN PRESS A BUTTON';
   if(message!==controllerStatus){controllerStatus=message;$('controller-status').textContent=message;$('controller-settings-status').textContent=message;}
   if(state==='playing'&&prefs.profile==='xbox'&&((wasConnected&&!pad.connected)||pad.replaced)){pauseGame();$('lock-message').textContent='Controller disconnected or changed. Reconnect, release the controls, then resume.';return;}
   if(prefs.profile!=='xbox'||!pad.connected||document.hidden||!document.hasFocus())return;
@@ -180,7 +201,7 @@ function pollController(){
   }
   const dialog=document.querySelector('dialog[open]');
   if(dialog&&pad.back){dialog.close();return;}
-  if(!dialog&&state==='paused'&&pad.pause){requestLock();return;}
+  if(!dialog&&state==='paused'&&pad.pause){resumeGame();return;}
   const root=dialog||$(state==='paused'?'pause':state==='results'?'results':'menu');
   const controls=Array.from(root.querySelectorAll('button,input,select')).filter(n=>!n.disabled&&n.getClientRects().length);
   let current=controls.indexOf(document.activeElement);

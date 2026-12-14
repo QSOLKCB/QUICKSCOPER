@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <canvas id="world" aria-label="The Switchyard, a three-dimensional quickscoping arena"></canvas>
+  <canvas id="world" tabindex="-1" aria-label="The Switchyard, a three-dimensional quickscoping arena"></canvas>
   <canvas id="overlay" aria-hidden="true"></canvas>
   <div class="film" aria-hidden="true"></div>
 
@@ -29,7 +29,7 @@
         <button class="style" id="style-classic" aria-pressed="true"><b>CLASSIC</b><small>Fire on press</small></button>
         <button class="style" id="style-sniper" aria-pressed="false"><b>SNIPER</b><small>Charge & release</small></button>
       </div>
-      <div class="profile-row"><label for="profile">CONTROLS</label><select id="profile"><option value="mouse">Keyboard + mouse</option><option value="xbox">Xbox controller</option></select></div>
+      <div class="profile-row"><label for="profile">CONTROLS</label><select id="profile"><option value="mouse">Keyboard + mouse</option><option value="free">Mouse (no capture)</option><option value="xbox">Xbox controller</option></select></div>
       <div class="launch-row"><button id="start" class="primary">ENTER THE YARD <span aria-hidden="true">↗</span></button><button id="skins-open" class="icon-button" aria-label="Open skins" title="Skins">◈</button><button id="settings-open" class="icon-button" aria-label="Open settings" title="Settings">⚙</button></div>
       <p id="menu-note" class="micro">KEYBOARD + MOUSE · ESC TO PAUSE</p>
       <p id="controller-status" class="micro" role="status">XBOX: CONNECT, THEN PRESS A BUTTON</p>
@@ -45,6 +45,7 @@
   <section id="hud" class="hud" aria-label="Game status" hidden>
     <div class="hud-top"><div class="hud-brand">⌖ <b>QUICKSCOPER</b><small id="hud-mode">THE CIRCUIT</small></div><div class="timer"><span id="time">01:30</span><small id="timer-label">TIME REMAINING</small></div><div class="score"><small>SCORE</small><b id="score">000000</b><span id="combo">BUILD A STREAK</span></div></div>
     <div id="announcement" class="announcement" aria-live="polite"></div>
+    <div id="mouse-hint" hidden>Hold <kbd>Q</kbd> to reposition the mouse</div>
     <div id="kill-feed" class="kill-feed"></div>
     <div class="hud-bottom"><div class="health"><small>VITALS <span id="health-value">100</span></small><div class="health-track"><i id="health-bar"></i></div><span id="status-text">WASD MOVE · SHIFT SPRINT · SPACE JUMP</span></div><div class="weapon-info"><small id="weapon-name">QS–01 / BOLT ACTION</small><div><b id="ammo">05</b><span> / 05</span></div><span id="weapon-status">READY</span></div></div>
     <div id="charge" class="charge" hidden>
@@ -65,7 +66,7 @@
 
   <dialog id="settings" class="panel settings-panel"><form method="dialog">
     <button class="close" aria-label="Close settings">×</button><p class="eyebrow">DIAL IT IN</p><h2>YOUR SETUP.</h2>
-    <label for="control-profile">Control profile</label><select id="control-profile"><option value="mouse">Keyboard + mouse</option><option value="xbox">Xbox controller</option></select>
+    <label for="control-profile">Control profile</label><select id="control-profile"><option value="mouse">Keyboard + mouse</option><option value="free">Mouse (no capture)</option><option value="xbox">Xbox controller</option></select>
     <p id="controller-settings-status" class="micro" role="status"></p>
     <label for="sensitivity">Mouse sensitivity <output id="sens-output">1.00</output></label><input id="sensitivity" type="range" min="0.3" max="2.5" step="0.05" value="1">
     <label for="pad-sensitivity">Controller look speed <output id="pad-output">1.00</output></label><input id="pad-sensitivity" type="range" min="0.3" max="2.5" step="0.05" value="1">
@@ -87,6 +88,7 @@
     <p><b>Classic</b> fires on press. A torso or head hit drops a bot. Limbs take two hits. A shot passes through every bot until it hits cover.</p>
     <p><b>Sniper</b> fires on release. Hold <b>LMB / RT</b> for up to <b>2.5 s</b> to build 50–300 power. Each mark on the meter covers one fresh bot. Headshots cost half. Leftover power carries to the next bot. Leg hits slow survivors for 6 s.</p>
     <p>Try charging before you scope, then release fire inside the quickscope window. Charging slows movement to 35% of walking speed. Release scope first to cancel.</p>
+    <p>If mouse capture is unavailable, move the mouse to look. Hold <b>Q</b> to move the pointer back to the middle without turning. Choose <b>Mouse (no capture)</b> to use this mode every time.</p>
     <div class="help-controls"><span>Action</span><b>KEYBOARD / XBOX</b><span>Move</span><kbd>WASD / LEFT STICK</kbd><span>Look</span><kbd>MOUSE / RIGHT STICK</kbd><span>Scope / Fire</span><kbd>RMB + LMB / LT + RT</kbd><span>Jump</span><kbd>SPACE / A</kbd><span>Hold sprint</span><kbd>SHIFT / LEFT STICK CLICK</kbd><span>Hold crouch</span><kbd>C or CTRL / B or RS CLICK</kbd><span>Reload</span><kbd>R / X</kbd><span>Pause</span><kbd>ESC or P / MENU</kbd><span>Menu navigation</span><kbd>D-PAD / A SELECT / B BACK</kbd></div>
     <p>Select the Xbox profile and press a controller button to connect. Release controls after entering or resuming. D-pad up/down moves between menu items; left/right changes sliders and lists. Click the page once to enable audio if your browser requires it.</p>
     <p><b>Line up bots for collaterals.</b> Two or more kills in one shot earn <b>+150 per extra kill</b> alongside normal points. Cover stops every shot.</p>

@@ -15,6 +15,8 @@ The game turns the design brief in [IMPLEMENTATION.md](IMPLEMENTATION.md) into a
 
 For Xbox, connect the controller and press a button so the browser can detect it. Release the controls after starting or resuming. Click the page once if audio needs activation. Settings include separate mouse/controller sensitivity, stick deadzone and music volume.
 
+**Playing in a preview?** If the browser blocks mouse capture, the game starts with a visible pointer. Move the mouse to look. Hold **Q** while moving the pointer back to the middle to keep the view still. To skip capture entirely, select **Mouse (no capture)** in Controls. WASD, scope and fire work in both mouse modes.
+
 ## The game
 
 - **The Circuit:** a 90-second score attack against six moving voxel training bots. Watch their orange charge bars, dodge shots, use cover, and chain eliminations.
